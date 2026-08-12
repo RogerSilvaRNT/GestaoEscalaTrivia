@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<body>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logística da Tração</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+
+
+<div class="modal fade" id="modalRelatorio" tabindex="-1" aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <div class="modal-header bg-warning">
+
+                <h5 class="modal-title">
+                    Relatório não iniciado
+                </h5>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                Para acessar esta página, primeiro clique em
+                <strong>Iniciar Relatório</strong>.
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-bs-dismiss="modal">
+
+                    OK
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+<nav class="navbar navbar-dark bg-primary">
+    <div class="container-fluid">
+
+        <span class="navbar-brand mb-0">
+            LOGÍSTICA DA TRAÇÃO
+        </span>
+
+        <div class="d-flex align-items-center">
+
+            <span class="text-white me-3">
+                <span id="lblNome"></span> |
+                <span id="lblMatricula"></span>
+            </span>
+
+            <button
+                class="btn btn-danger btn-sm"
+                onclick="deslogar()">
+                <i class="bi bi-box-arrow-right"></i> Sair
+            </button>
+
+        </div>
+
+    </div>
+</nav>
+
+<div class="container-fluid mt-3">
+
+    <div class="row">
+
+        <!-- MENU LATERAL -->
+        <div class="col-md-3 col-lg-2">
+
+            <div class="list-group shadow-sm">
+
+                <button id="menuIdentificacao"
+                        class="list-group-item list-group-item-action active"
+                        onclick="mostrarTela('identificacao')">
+                    <i class="bi bi-person-badge me-2"></i>
+                    Identificação
+                </button>
+
+                <button id="menuChecklist"
+                        class="list-group-item list-group-item-action"
+                        onclick="mostrarTela('checklist')">
+                    <i class="bi bi-check2-square me-2"></i>
+                    Check List
+                </button>
+
+                <button id="menuFatos"
+                        class="list-group-item list-group-item-action"
+                        onclick="mostrarTela('fatos')">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    Relevantes
+                </button>
+
+                <button id="menuLocomotivas"
+                        class="list-group-item list-group-item-action"
+                        onclick="mostrarTela('locomotivas')">
+                    <i class="bi bi-train-freight-front me-2"></i>
+                    Locomotivas
+                </button>
+
+                <button id="menuQuilometragem"
+                     class="list-group-item list-group-item-action"
+                     onclick="mostrarTela('quilometragem')">
+                    <i class="bi bi-speedometer2 me-2"></i>
+                     Quilometragem da Frota
+                </button>
+
+                <button id="menuMonitoria"
+                     class="list-group-item list-group-item-action"
+                     onclick="mostrarTela('monitoria')">
+                    <i class="bi bi-diagram-3 me-2"></i>
+                     Monitoria CPTM x TRIVIA
+                </button>
+
+            </div>
+
+            <div class="d-grid mt-3">
+
+                <button class="btn btn-success"
+                        onclick="gerarPDF()">
+                    <i class="bi bi-file-earmark-pdf me-2"></i>
+                    Finalizar Relatório
+                </button>
+
+            </div>
+                <footer id="rodape">
+                    Desenvolvido por <strong>Roger Silva</strong>
+                </footer>
+        </div>
+
+        <div class="col-md-9 col-lg-10">
+
+            <div id="identificacao">
+
+                <div class="card shadow">
+
+                    <div class="card-header">
+                        <h4 class="mb-0">Identificação do Relatório</h4>
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="row">
+
+                            <div class="col-md-8 mb-3">
+                                <label class="form-label">Nome</label>
+                                <input type="text" id="txtNome" class="form-control" readonly>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Matrícula</label>
+                                <input type="text" id="txtMatricula" class="form-control" readonly>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Posto</label>
+                                <select id="cmbPosto" class="form-select">
+                                    <option value="">Selecione</option>
+                                    <option>BAS</option>
+                                    <option>SUZ</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Turno</label>
+                                <select id="cmbTurno" class="form-select">
+                                    <option value="">Selecione</option>
+                                    <option>Manhã</option>
+                                    <option>Tarde</option>
+                                    <option>Noite</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Data</label>
+                                <input type="date" id="txtData" class="form-control">
+                            </div>
+
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-primary" onclick="iniciarRelatorio()">
+                                <i class="bi bi-play-fill"></i> Iniciar Relatório
+                            </button>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+<div id="checklist" style="display:none;">
+
+    <div class="card shadow">
+
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Check List</h4>
+        </div>
+
+        <div class="card-body">
+
+            <h5 class="mb-3">Gestão de Operadores</h5>
+
+            <div class="row text-center g-2">
+
+                <div class="col">
+                    <label class="form-label">Operadores C.A.</label>
+                    <input type="number" id="controleApresentacao" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+                <div class="col">
+                    <label class="form-label">Frota Equipada </label>
+                    <input type="number" id="frotaEquipada" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+                <div class="col">
+                    <label class="form-label">Ausências</label>
+                    <input type="number" id="ausencias" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+                <div class="col">
+                    <label class="form-label">Viras</label>
+                    <input type="number" id="viras" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+                <div class="col">
+                    <label class="form-label">Posto Escala</label>
+                    <input type="number" id="postoEscala" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+                <div class="col">
+                    <label class="form-label">Outros</label>
+                    <input type="number" id="outros" class="form-control form-control-lg text-center" value="0">
+                </div>
+
+            </div>
+
+            <div class="text-center mt-4">
+
+                <h5>Total Gestão</h5>
+
+                <h2 id="totalGestao" class="text-primary fw-bold">0</h2>
+
+            </div>
+
+            <hr>
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <div>
+
+                    <strong>Frota Equipada</strong><br>
+
+                    <small class="text-muted">
+                        Clique para abrir a tabela de trens.
+                    </small>
+
+                </div>
+
+                <button
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalFrota">
+
+                    Abrir Frota Equipada
+
+                </button>
+
+            </div>
+
+            <hr>
+
+            <hr>
+
+<div class="mb-3">
+
+    <label class="form-label">
+        <strong>Observações</strong>
+    </label>
+
+    <textarea
+        id="observacoesGestao"
+        class="form-control"
+        rows="5"
+        placeholder="Descreva observações sobre a gestão de operadores e a frota equipada..."></textarea>
+
+</div>
+
+<div class="text-end">
+
+    <button
+        class="btn btn-success"
+        onclick="salvarChecklist()">
+
+        Salvar e Continuar
+
+    </button>
+
+</div>
+
+        </div>
+
+    </div>
+
+</div>
+
+        <div id="fatos" style="display:none">
+
+    <div class="card shadow">
+
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Fatos Relevantes</h4>
+        </div>
+
+        <div class="card-body">
+
+            <div id="listaOcorrencias">
+
+            </div>
+
+            <div class="d-flex justify-content-between mt-4">
+
+                <button
+                    class="btn btn-primary"
+                    onclick="adicionarOcorrencia()">
+
+                    <i class="bi bi-plus-circle"></i>
+                    Adicionar Ocorrência
+
+                </button>
+
+                <button
+                    class="btn btn-success"
+                    onclick="salvarFatos()">
+
+                    Salvar e Continuar
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+            <div id="locomotivas" style="display:none">
+
+    <div class="card shadow">
+
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Locomotivas</h4>
+        </div>
+
+        <div class="card-body">
+
+            <div id="listaLocomotivas">
+
+            </div>
+
+            <div class="d-flex justify-content-between mt-4">
+
+                <button
+                    class="btn btn-primary"
+                    onclick="adicionarLocomotiva()">
+
+                    <i class="bi bi-plus-circle"></i>
+                    Adicionar Locomotiva
+
+                </button>
+
+                <button
+                    class="btn btn-success"
+                    onclick="salvarLocomotivas()">
+
+                    Salvar e Continuar
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<div id="quilometragem" style="display:none">
+
+    <div class="card shadow">
+
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">
+                Quilometragem da Frota
+            </h4>
+        </div>
+
+        <div class="card-body">
+
+            <div id="conteudoQuilometragem">
+
+            </div>
+
+            <div class="d-flex justify-content-end mt-4">
+
+                <button
+                    class="btn btn-success"
+                    onclick="salvarQuilometragem()">
+
+                    Salvar
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="modal fade" id="modalFrota" tabindex="-1">
+
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title">
+                    Frota Equipada
+                </h5>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <div class="table-responsive">
+
+                    <table class="table table-bordered table-hover" id="tabelaFrota">
+
+                        <thead class="table-dark">
+
+                            <tr>
+
+                                <th style="width:70px;">Trem</th>
+                                <th style="width:120px;">TUE</th>
+                                <th style="width:220px;">Local</th>
+                                <th>Operador</th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="tbodyTrens">
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+<button type="button"
+        class="btn btn-outline-danger"
+        onclick="limparFrota()">
+    Limpar
+</button>
+                <button
+                    class="btn btn-success"
+                    onclick="salvarFrota()"
+                    data-bs-dismiss="modal">
+
+                    Concluir
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<div id="monitoria" style="display:none">
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center"><h4 class="mb-0">Monitoria CPTM x TRIVIA</h4><span class="badge bg-light text-primary"></span></div>
+        <div class="card-body">
+            <input type="file" id="banco" accept=".xlsx,.xls" hidden>
+            <input type="file" id="pdf" accept=".pdf" hidden>
+            <input type="file" id="excel" accept=".xlsx,.xls" hidden>
+            <div class="row g-2 mb-3">
+                <div class="col-md-3"><button id="btnBanco" class="btn btn-dark w-100">Atualizar Nomes de Guerra</button></div>
+                <div class="col-md-3"><button id="btnPDF" class="btn btn-primary w-100">Carregar Controle de Apresentação CPTM</button></div>
+                <div class="col-md-3"><button id="btnExcel" class="btn btn-success w-100">Carregar Gestão de escala diária</button></div>
+                <div class="col-md-3"><button id="btnCruzar" class="btn btn-warning w-100">Cruzar Dados PDF CPTM x GESTÃO de Escala</button></div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-md-3"><button id="btnMonitoria" class="btn btn-secondary w-100">Gerar Monitoria CPTM x TRIVIA</button></div>
+                <div class="col-md-3"><button id="btnPostos" class="btn btn-info w-100">Gerar Postos Operadores Trivia</button></div>
+                <div class="col-md-3"><button id="btnRendicoes" class="btn btn-danger w-100">Gerar Rendições por turno Operadores Trivia</button></div>
+                <div class="col-md-3"><button id="btnExcelMonitoria" class="btn btn-dark w-100">Exportar Excel Monitoria</button></div>
+            </div>
+            <div class="row small">
+                <div class="col-md-3">Banco: <span id="statusBanco" class="fw-bold text-danger">Não carregado</span></div>
+                <div class="col-md-3">PDF: <span id="statusPDF" class="fw-bold text-danger">Não carregado</span></div>
+                <div class="col-md-3">Gestão: <span id="statusGestao" class="fw-bold text-danger">Não carregada</span></div>
+                <div class="col-md-3">Turno: <span id="statusTurno" class="fw-bold">--</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="card shadow-sm mb-3" id="cardResumo"><div class="card-header bg-primary text-white">Resumo da Monitoria</div><div class="card-body"><div class="row text-center g-2">
+        <div class="col"><h6>Operadores TRIVIA</h6><h2 id="totalTrivia">0</h2></div><div class="col"><h6>Maquinistas CPTM</h6><h2 id="totalCPTM">0</h2></div><div class="col"><h6>Monitorias</h6><h2 id="totalMonitorias">0</h2></div><div class="col"><h6>TRIVIA sem Monitoria</h6><h2 id="semMonitoria">0</h2></div><div class="col"><h6>CPTM sem Operador</h6><h2 id="semOperador">0</h2></div>
+    </div></div></div>
+    <div class="card shadow-sm" id="cardResultado"><div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center"><strong>Resultado</strong><div><button id="copiar" class="btn btn-success btn-sm me-2">Copiar</button><button id="limpar" class="btn btn-danger btn-sm">Limpar</button></div></div><div class="card-body p-0"><textarea id="resultado" class="form-control border-0" readonly></textarea></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="linha11.js"></script>
+<script src="linha12_13.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
+

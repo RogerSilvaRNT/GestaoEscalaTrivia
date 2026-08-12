@@ -1,0 +1,25 @@
+html,body{min-height:100%;margin:0;padding:0;background:#eef2f7;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif}
+body{overflow-x:hidden}
+.navbar{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.container-fluid{padding-left:14px;padding-right:14px}
+.card{border:0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card-header{font-weight:700}
+.list-group{border-radius:10px;overflow:hidden}
+.list-group-item{font-weight:600;padding:11px 12px}
+.list-group-item.bloqueado{color:#adb5bd;background:#f1f3f5;cursor:not-allowed}
+.list-group-item.bloqueado:hover{background:#f1f3f5}
+#identificacao,#checklist,#fatos,#locomotivas,#quilometragem,#historico,#monitoria{padding-bottom:24px}
+#monitoria #cardResultado{height:calc(100vh - 390px);min-height:360px;display:flex;flex-direction:column}
+#monitoria #cardResultado .card-body{flex:1;min-height:0}
+#resultado{width:100%;height:100%;min-height:300px;resize:none;border:0;outline:0;font-family:Consolas,monospace;font-size:13px;line-height:1.45;white-space:pre;overflow:auto}
+#cardResumo h6{font-size:12px;color:#666;margin:0 0 4px;font-weight:600}
+#cardResumo h2{font-size:24px;color:#0d6efd;margin:0;font-weight:700}
+#tabelaFrota input{min-width:100px}
+#conteudoQuilometragem{overflow-x:auto}
+#conteudoQuilometragem table{min-width:1000px}
+#conteudoQuilometragem th,#conteudoQuilometragem td{vertical-align:middle}
+textarea{resize:vertical}
+.modal-xl{max-width:1200px}
+footer{font-size:13px;color:#6c757d;text-align:center;padding:10px}
+@media(max-width:992px){#monitoria #cardResultado{height:auto;min-height:500px}.list-group{margin-bottom:12px}}
+@media(max-width:576px){#cardResumo h2{font-size:20px}.navbar-brand{font-size:15px}}
