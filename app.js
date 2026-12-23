@@ -23,25 +23,23 @@ if (!usuario) {
 
 window.onload = function () {
 
-    relatorioIniciado = !!localStorage.getItem("relatorio");
+    relatorioIniciado = false;
 
-    // Barra superior
-    document.getElementById("lblNome").textContent = usuario.nome;
-    document.getElementById("lblMatricula").textContent = usuario.matricula;
+    // A identificação e a barra superior exibem somente o nome completo.
+    atualizarNomePrincipal();
 
     // Identificação
-    document.getElementById("txtNome").value = usuario.nome;
-    document.getElementById("txtMatricula").value = usuario.matricula;
     document.getElementById("txtData").value =
         new Date().toISOString().split("T")[0];
+
+    // Pesquisa no cadastro de operadores, independente do cadastro de login.
+    inicializarBuscaApoios();
+    carregarCadastroOperadores();
 
     // Bloqueia os menus
  [
     "menuChecklist",
-    "menuFatos",
-    "menuLocomotivas",
-    "menuHistorico",
-    "menuQuilometragem"
+    "menuFatos"
 ].forEach(id => {
 
     const menu = document.getElementById(id);
@@ -52,33 +50,20 @@ window.onload = function () {
 
 });
 
-    // Eventos Gestão de Operadores
-    [
-        "controleApresentacao",
-        "frotaEquipada",
-        "ausencias",
-        "viras",
-        "postoEscala",
-        "outros"
-    ].forEach(id => {
-
+    // Eventos da gestão operacional (Check List)
+    CAMPOS_GESTAO.forEach(id => {
         const campo = document.getElementById(id);
-
-        if (campo) {
-            campo.addEventListener("input", calcularTotalGestao);
-            campo.addEventListener("change", calcularTotalGestao);
-        }
-
+        campo.addEventListener("input", calcularTotalGestao);
+        campo.addEventListener("change", () => {
+            campo.value = String(lerQuantidade(id));
+            calcularTotalGestao();
+        });
     });
 
     calcularTotalGestao();
 
-    // Exibe a tela inicial ou a última tela salva
-    const ultimaTela = relatorioIniciado
-        ? (localStorage.getItem("ultimaTela") || "checklist")
-        : "identificacao";
-
-    mostrarTela(ultimaTela);
+    // Exibe a tela inicial
+    mostrarTela("identificacao");
 
 };
     // Modal Frota
@@ -100,54 +85,77 @@ if (modal) {
 
 };   // <<< ESTA LINHA ESTÁ FALTANDO
 
+const CAMPOS_GESTAO = [
+    "ofertaTrens", "viras", "controleApresentacao", "postoEscala", "fiscalTrivia", "treinandosTrivia", "outros", "ausencias", "maquinistasCptm", "escalanteCptm", "fiscalCptm", "reservaCptm", "ausenciasCptm", "vagasCptm", "prioridadeCptm", "prioridadeTrivia", "extrasCptm", "extrasTrivia"
+];
+
+function lerQuantidade(id) {
+    const valor = Number(document.getElementById(id)?.value);
+    return Number.isFinite(valor) ? Math.max(0, Math.trunc(valor)) : 0;
+}
+
+function atualizarReferenciaGestao() {
+    const data = document.getElementById("txtData").value;
+    document.getElementById("dataReferenciaGestao").textContent =
+        data ? data.split("-").reverse().join("/") : "—";
+    const turno = document.getElementById("cmbTurno").value || "Noite";
+    document.querySelectorAll("#checklist .checklistTurno").forEach(el => {
+        el.textContent = turno;
+    });
+}
+
+function coletarGestao() {
+    const g = Object.fromEntries(CAMPOS_GESTAO.map(id => [id, lerQuantidade(id)]));
+
+    g.totalNecessario = g.ofertaTrens + g.viras;
+    g.gestaoTrivia = g.controleApresentacao - g.postoEscala - g.fiscalTrivia
+        - g.treinandosTrivia - g.outros - g.ausencias;
+
+    // As vagas consomem a reserva; desconta-se a reserva remanescente
+    // para não descontar duas vezes as vagas cobertas por ela.
+    g.reservaConsiderada = Math.max(0, g.reservaCptm - g.vagasCptm);
+    g.gestaoCptm = g.maquinistasCptm - g.escalanteCptm - g.fiscalCptm
+        - g.reservaConsiderada - g.ausenciasCptm - g.vagasCptm;
+
+    g.totalGestao = g.gestaoTrivia + g.gestaoCptm - g.totalNecessario;
+    g.totalRendicao = g.totalGestao - g.prioridadeCptm - g.prioridadeTrivia;
+    g.totalExtras = g.extrasTrivia + g.extrasCptm;
+
+    g.detalheDut = document.getElementById("detalheDut").value.trim();
+    g.detalheViras = document.getElementById("detalheViras").value.trim();
+    return g;
+}
+
 function calcularTotalGestao() {
-    //alert("calcularTotalGestao executou");
-    const controle = parseInt(document.getElementById("controleApresentacao")?.value, 10) || 0;
-    const frota = parseInt(document.getElementById("frotaEquipada")?.value, 10) || 0;
-    const ausencias = parseInt(document.getElementById("ausencias")?.value, 10) || 0;
-    const viras = parseInt(document.getElementById("viras")?.value, 10) || 0;
-    const postoEscala = parseInt(document.getElementById("postoEscala")?.value, 10) || 0;
-    const outros = parseInt(document.getElementById("outros")?.value, 10) || 0;
-
-    const total =
-        controle
-        - frota
-        - ausencias
-        - viras
-        - postoEscala
-        - outros;
-
-    const lblTotal = document.getElementById("totalGestao");
-
-    if (lblTotal) {
-        lblTotal.textContent = total;
-    }
-
+    const g = coletarGestao();
+    ["totalNecessario", "gestaoTrivia", "gestaoCptm", "totalGestao", "totalRendicao", "totalExtras"].forEach(id => {
+        const campo = document.getElementById(id);
+        campo.textContent = g[id];
+        campo.classList.toggle("go-negative", g[id] < 0);
+    });
+    document.getElementById("reservaCptmInfo").textContent =
+        "Reserva operacional considerada: " + g.reservaConsiderada + " (após desconto das vagas).";
+    atualizarReferenciaGestao();
+    return g;
 }
 
 function mostrarTela(tela) {
+
+    if (!["identificacao", "checklist", "fatos"].includes(tela)) return;
 
     if (!relatorioIniciado && tela !== "identificacao") {
         mostrarModalRelatorio();
         return;
     }
 
-    if (tela === "quilometragem") {
-        carregarQuilometragem();
-    }
-
-    if (tela === "historico") {
-        carregarHistorico();
+    if (tela === "checklist") {
+        calcularTotalGestao();
     }
 
     const telas = [
         "identificacao",
         "checklist",
-        "fatos",
-        "locomotivas",
-        "quilometragem",
-        "historico",
-        "monitoria"
+        "fatos"
     ];
 
     telas.forEach(id => {
@@ -169,11 +177,7 @@ function mostrarTela(tela) {
     const botoes = {
         identificacao: "menuIdentificacao",
         checklist: "menuChecklist",
-        fatos: "menuFatos",
-        locomotivas: "menuLocomotivas",
-        quilometragem: "menuQuilometragem",
-        historico: "menuHistorico",
-        monitoria: "menuMonitoria"
+        fatos: "menuFatos"
     };
 
     const botao = document.getElementById(botoes[tela]);
@@ -186,35 +190,6 @@ function mostrarTela(tela) {
 
 }
 
-
-
-function carregarHistorico() {
-    const relatorio = JSON.parse(localStorage.getItem("relatorio") || "null");
-    const div = document.getElementById("resumoHistorico");
-    if (!div) return;
-    if (!relatorio) {
-        div.innerHTML = '<div class="alert alert-warning mb-0">Nenhum relatório iniciado.</div>';
-        return;
-    }
-    const id = relatorio.identificacao || {};
-    const checklist = relatorio.checklist || {};
-    div.innerHTML = `
-        <div class="row g-3">
-            <div class="col-md-3"><strong>Escalante</strong><br>${id.escalante || ""}</div>
-            <div class="col-md-2"><strong>Matrícula</strong><br>${id.matricula || ""}</div>
-            <div class="col-md-2"><strong>Posto</strong><br>${id.local || ""}</div>
-            <div class="col-md-2"><strong>Turno</strong><br>${id.turno || ""}</div>
-            <div class="col-md-3"><strong>Data</strong><br>${id.data || ""}</div>
-        </div>
-        <hr>
-        <div class="row text-center g-2">
-            <div class="col"><strong>Gestão</strong><br>${checklist.totalGestao || 0}</div>
-            <div class="col"><strong>Frota</strong><br>${(relatorio.frota || []).length}</div>
-            <div class="col"><strong>Fatos</strong><br>${(relatorio.ocorrencias || []).length}</div>
-            <div class="col"><strong>Locomotivas</strong><br>${(relatorio.locomotivas || []).length}</div>
-            <div class="col"><strong>Quilometragem</strong><br>${(relatorio.quilometragem || []).length}</div>
-        </div>`;
-}
 
 // ===================================
 // Deslogar
@@ -233,10 +208,335 @@ function deslogar() {
 }
 
 // ===================================
+// Identificação: até dois apoios / treinandos
+// ===================================
+const LIMITE_APOIOS = 2;
+let cadastroOperadores = [];
+let apoiosSelecionados = [];
+let cadastroOperadoresDisponivel = false;
+let resultadosBuscaApoios = [];
+let indiceResultadoApoio = -1;
+
+function normalizarNomeGuerra(texto) {
+    return String(texto || "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase().trim().replace(/\s+/g, " ");
+}
+
+function obterOperadorPrincipal() {
+    // Compatibilidade com sessões antigas que só armazenavam o nome de guerra.
+    const nomeGuerra = normalizarNomeGuerra(usuario?.nomeGuerra || usuario?.nome);
+    const linha = usuario?.linha || (nomeGuerra === "FELIPE AUGUSTO" ? "12/13" : "");
+    const encontrados = cadastroOperadores.filter(registro =>
+        (normalizarNomeGuerra(registro.nomeGuerra) === nomeGuerra
+            || normalizarNomeGuerra(registro.nomeCompleto) === nomeGuerra)
+        && (!linha || registro.linha === linha)
+    );
+    return encontrados.length === 1 ? encontrados[0] : null;
+}
+
+function obterNomePrincipal() {
+    if (usuario?.nomeCompleto) return String(usuario.nomeCompleto).trim().toUpperCase();
+    const registro = obterOperadorPrincipal();
+    if (registro) return registro.nomeCompleto;
+    const identificacaoTeste = normalizarNomeGuerra(usuario?.nome);
+    return identificacaoTeste.startsWith("TESTE") ? identificacaoTeste : "";
+}
+
+function atualizarNomePrincipal() {
+    const nome = obterNomePrincipal();
+    document.getElementById("lblNome").textContent = nome || "Escalante principal";
+    document.getElementById("txtNome").value = nome;
+}
+
+function inicializarBuscaApoios() {
+    const campo = document.getElementById("buscaApoios");
+    campo.addEventListener("input", renderizarResultadosApoios);
+    campo.addEventListener("focus", renderizarResultadosApoios);
+    campo.addEventListener("blur", fecharResultadosApoios);
+    campo.addEventListener("keydown", navegarResultadosApoios);
+    renderizarApoiosSelecionados();
+}
+
+async function carregarCadastroOperadores() {
+    const status = document.getElementById("statusApoios");
+    const tentarNovamente = document.getElementById("btnRecarregarOperadores");
+
+    cadastroOperadoresDisponivel = false;
+    tentarNovamente.hidden = true;
+    status.classList.remove("text-danger");
+    status.textContent = "Carregando cadastro...";
+    document.getElementById("buscaApoios").disabled = true;
+
+    try {
+        const resposta = await fetch("./operadores.json");
+        if (!resposta.ok) throw new Error("Falha ao consultar o cadastro.");
+        const registros = await resposta.json();
+        if (!Array.isArray(registros)) throw new Error("Cadastro inválido.");
+
+        const unicos = new Map();
+        registros.forEach(item => {
+            const nomeGuerra = String(item?.nomeGuerra || "").trim();
+            const nomeCompleto = String(item?.nomeCompleto || "").trim().toUpperCase();
+            const linha = String(item?.linha || "").trim();
+            if (!nomeGuerra || !nomeCompleto) return;
+            const id = normalizarNomeGuerra(nomeGuerra) + "|" + linha.toUpperCase();
+            unicos.set(id, { id, nomeGuerra, nomeCompleto, linha });
+        });
+
+        cadastroOperadores = [...unicos.values()].sort(
+            (a, b) => a.nomeGuerra.localeCompare(b.nomeGuerra, "pt-BR")
+                || a.linha.localeCompare(b.linha, "pt-BR")
+        );
+        if (!cadastroOperadores.length) throw new Error("Cadastro vazio.");
+
+        cadastroOperadoresDisponivel = true;
+        atualizarNomePrincipal();
+        // Se o navegador mantinha uma sessão da versão anterior, retire a matrícula
+        // dela também, mantendo o nome completo para a identificação.
+        if (usuario && obterNomePrincipal()) {
+            const principal = obterOperadorPrincipal();
+            usuario.nomeCompleto = obterNomePrincipal();
+            if (principal) {
+                usuario.nomeGuerra = principal.nomeGuerra;
+                usuario.linha = principal.linha;
+            }
+            delete usuario.matricula;
+            localStorage.setItem("usuario", JSON.stringify(usuario));
+        }
+        renderizarApoiosSelecionados();
+    } catch (erro) {
+        cadastroOperadores = [];
+        status.classList.add("text-danger");
+        status.textContent = "Não foi possível carregar o cadastro de operadores.";
+        tentarNovamente.hidden = false;
+    }
+}
+
+function pesquisarOperadoresApoio(texto) {
+    const termo = normalizarNomeGuerra(texto);
+    if (!termo || apoiosSelecionados.length >= LIMITE_APOIOS) return [];
+    const termos = termo.split(" ");
+    const nomePrincipal = normalizarNomeGuerra(obterNomePrincipal());
+    const principal = obterOperadorPrincipal();
+
+    return cadastroOperadores.filter(registro => {
+        const nome = normalizarNomeGuerra(registro.nomeGuerra);
+        const jaSelecionado = apoiosSelecionados.some(apoio => apoio.id === registro.id);
+        const eTitular = principal
+            ? principal.id === registro.id
+            : Boolean(nomePrincipal && normalizarNomeGuerra(registro.nomeCompleto) === nomePrincipal);
+        return !jaSelecionado && !eTitular && termos.every(parte => nome.includes(parte));
+    });
+}
+
+function fecharResultadosApoios() {
+    const lista = document.getElementById("resultadosApoios");
+    const campo = document.getElementById("buscaApoios");
+    lista.hidden = true;
+    lista.replaceChildren();
+    campo.setAttribute("aria-expanded", "false");
+    campo.removeAttribute("aria-activedescendant");
+    resultadosBuscaApoios = [];
+    indiceResultadoApoio = -1;
+}
+
+function renderizarResultadosApoios() {
+    const campo = document.getElementById("buscaApoios");
+    const lista = document.getElementById("resultadosApoios");
+    const status = document.getElementById("statusApoios");
+    fecharResultadosApoios();
+
+    if (!cadastroOperadoresDisponivel || campo.disabled) return;
+    status.classList.remove("text-danger");
+    if (!campo.value.trim()) {
+        status.textContent = "Selecione até dois colaboradores.";
+        return;
+    }
+
+    const encontrados = pesquisarOperadoresApoio(campo.value);
+    resultadosBuscaApoios = encontrados.slice(0, 10);
+    if (!encontrados.length) {
+        status.textContent = "Nenhum nome de guerra disponível encontrado.";
+        return;
+    }
+
+    resultadosBuscaApoios.forEach((registro, indice) => {
+        const opcao = document.createElement("button");
+        opcao.type = "button";
+        opcao.id = "opcaoApoio_" + indice;
+        opcao.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2";
+        opcao.setAttribute("role", "option");
+        opcao.setAttribute("aria-selected", "false");
+        opcao.tabIndex = -1;
+        const detalhes = document.createElement("div");
+        detalhes.className = "d-flex flex-column text-start";
+        const nome = document.createElement("strong");
+        nome.textContent = registro.nomeCompleto;
+        const referencia = document.createElement("small");
+        referencia.className = "opacity-75";
+        referencia.textContent = registro.nomeGuerra + (registro.linha ? " • Linha " + registro.linha : "");
+        detalhes.append(nome, referencia);
+        opcao.append(detalhes);
+        opcao.addEventListener("mousedown", evento => evento.preventDefault());
+        opcao.addEventListener("click", () => adicionarApoio(registro));
+        lista.appendChild(opcao);
+    });
+
+    lista.hidden = false;
+    campo.setAttribute("aria-expanded", "true");
+    status.textContent = encontrados.length > 10
+        ? "Refine a pesquisa para encontrar o nome."
+        : "Selecione o colaborador na lista.";
+}
+
+function navegarResultadosApoios(evento) {
+    const lista = document.getElementById("resultadosApoios");
+    const campo = document.getElementById("buscaApoios");
+
+    if (evento.key === "Escape") {
+        fecharResultadosApoios();
+        return;
+    }
+
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+        if (lista.hidden) renderizarResultadosApoios();
+        if (!resultadosBuscaApoios.length) return;
+        evento.preventDefault();
+
+        if (evento.key === "ArrowDown") {
+            indiceResultadoApoio = (indiceResultadoApoio + 1) % resultadosBuscaApoios.length;
+        } else {
+            indiceResultadoApoio = indiceResultadoApoio <= 0
+                ? resultadosBuscaApoios.length - 1 : indiceResultadoApoio - 1;
+        }
+
+        Array.from(lista.children).forEach((opcao, indice) => {
+            const ativo = indice === indiceResultadoApoio;
+            opcao.classList.toggle("active", ativo);
+            opcao.setAttribute("aria-selected", String(ativo));
+        });
+        const ativo = lista.children[indiceResultadoApoio];
+        campo.setAttribute("aria-activedescendant", ativo.id);
+        ativo.scrollIntoView({ block: "nearest" });
+    }
+
+    if (evento.key === "Enter") {
+        evento.preventDefault();
+        if (indiceResultadoApoio >= 0) {
+            adicionarApoio(resultadosBuscaApoios[indiceResultadoApoio]);
+        } else if (resultadosBuscaApoios.length === 1) {
+            adicionarApoio(resultadosBuscaApoios[0]);
+        }
+    }
+}
+
+function adicionarApoio(registro) {
+    if (!registro || apoiosSelecionados.length >= LIMITE_APOIOS
+        || apoiosSelecionados.some(apoio => apoio.id === registro.id)) return;
+
+    apoiosSelecionados.push({ ...registro, tipo: "Apoio" });
+    document.getElementById("buscaApoios").value = "";
+    fecharResultadosApoios();
+    renderizarApoiosSelecionados();
+    atualizarApoiosRelatorio();
+    const campo = document.getElementById("buscaApoios");
+    if (!campo.disabled) campo.focus();
+}
+
+function renderizarApoiosSelecionados() {
+    const lista = document.getElementById("listaApoiosSelecionados");
+    const campo = document.getElementById("buscaApoios");
+    const status = document.getElementById("statusApoios");
+    lista.replaceChildren();
+    lista.hidden = apoiosSelecionados.length === 0;
+
+    apoiosSelecionados.forEach((apoio, indice) => {
+        const linha = document.createElement("div");
+        linha.className = "d-flex align-items-center flex-wrap gap-2 border rounded px-3 py-2 mb-2 bg-light";
+        const identificacao = document.createElement("div");
+        identificacao.className = "flex-grow-1";
+        const nome = document.createElement("strong");
+        nome.textContent = apoio.nomeCompleto;
+        identificacao.append(nome);
+
+        const tipo = document.createElement("select");
+        tipo.className = "form-select form-select-sm";
+        tipo.style.width = "auto";
+        tipo.setAttribute("aria-label", "Função de " + apoio.nomeCompleto);
+        tipo.add(new Option("Escalante Apoio", "Apoio"));
+        tipo.add(new Option("Escalante Treinando", "Treinando"));
+        tipo.value = apoio.tipo;
+        tipo.addEventListener("change", () => {
+            apoiosSelecionados[indice].tipo = tipo.value;
+            atualizarApoiosRelatorio();
+        });
+
+        const remover = document.createElement("button");
+        remover.type = "button";
+        remover.className = "btn btn-sm btn-outline-danger";
+        remover.textContent = "Remover";
+        remover.setAttribute("aria-label", "Remover " + apoio.nomeCompleto);
+        remover.addEventListener("click", () => {
+            apoiosSelecionados.splice(indice, 1);
+            renderizarApoiosSelecionados();
+            atualizarApoiosRelatorio();
+        });
+
+        linha.append(identificacao, tipo, remover);
+        lista.appendChild(linha);
+    });
+
+    document.getElementById("contagemApoios").textContent = apoiosSelecionados.length + " de " + LIMITE_APOIOS;
+    campo.disabled = !cadastroOperadoresDisponivel || apoiosSelecionados.length >= LIMITE_APOIOS;
+    campo.placeholder = apoiosSelecionados.length >= LIMITE_APOIOS
+        ? "Limite de dois colaboradores atingido" : "Digite o nome de guerra";
+    if (cadastroOperadoresDisponivel) {
+        status.classList.remove("text-danger");
+        status.textContent = apoiosSelecionados.length >= LIMITE_APOIOS
+            ? "Dois colaboradores selecionados." : "Selecione até dois colaboradores.";
+    }
+}
+
+function lerApoios() {
+    return apoiosSelecionados.map(({ nomeGuerra, nomeCompleto, linha, tipo }) => ({
+        nomeGuerra, nomeCompleto, linha, tipo
+    }));
+}
+
+function atualizarApoiosRelatorio() {
+    if (!relatorioIniciado) return;
+    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
+    if (relatorio?.identificacao) {
+        relatorio.identificacao.apoios = lerApoios();
+        localStorage.setItem("relatorio", JSON.stringify(relatorio));
+    }
+}
+
+function validarBuscaApoios() {
+    const campo = document.getElementById("buscaApoios");
+    if (!campo.disabled && campo.value.trim()) {
+        mostrarTela("identificacao");
+        campo.focus();
+        const status = document.getElementById("statusApoios");
+        status.classList.add("text-danger");
+        status.textContent = "Selecione um nome na lista ou limpe a pesquisa.";
+        return false;
+    }
+    return true;
+}
+
+// ===================================
 // Iniciar Relatório
 // ===================================
 
 function iniciarRelatorio() {
+
+    if (!obterNomePrincipal()) {
+        alert("Não foi possível identificar o nome completo do escalante principal. Entre novamente no sistema.");
+        return;
+    }
+    if (!validarBuscaApoios()) return;
 
     const posto = document.getElementById("cmbPosto").value;
     const turno = document.getElementById("cmbTurno").value;
@@ -259,16 +559,16 @@ function iniciarRelatorio() {
 
     const relatorio = {
     identificacao: {
-        escalante: usuario.nome,
-        matricula: usuario.matricula,
+        escalante: obterNomePrincipal(),
+        apoios: lerApoios(),
         local: posto,
         turno: turno,
         data: data
     },
     checklist: {},
     frota: [],
-    ocorrencias: [],
-    locomotivas: []
+    virasFrota: [],
+    ocorrencias: []
 };
     localStorage.setItem("relatorio", JSON.stringify(relatorio));
 
@@ -282,115 +582,98 @@ function iniciarRelatorio() {
 // ===================================
 
 
+const SECOES_FROTA = [
+    { id: "tbodyTrens", quantidade: 35, rotulo: "Trem" },
+    { id: "tbodyViras", quantidade: 10, rotulo: "Vira" }
+];
+
 function carregarTabelaTrens() {
+    SECOES_FROTA.forEach(({ id, quantidade, rotulo }) => {
+        const tbody = document.getElementById(id);
+        if (!tbody) return;
+        tbody.innerHTML = "";
 
-    const tbody = document.getElementById("tbodyTrens");
+        for (let i = 1; i <= quantidade; i++) {
+            const tr = document.createElement("tr");
 
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-    for (let i = 1; i <= 35; i++) {
-
-        const tr = document.createElement("tr");
-
-        tr.innerHTML = `
-            <td class="text-center fw-bold">${i}</td>
-
-            <td>
-                <input type="text"
-                       class="form-control form-control-sm tue">
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control form-control-sm local">
-            </td>
-
-            <td>
-                <input type="text"
-                       class="form-control form-control-sm operador">
-            </td>
-        `;
-
-        tbody.appendChild(tr);
-
-    }
-
-    habilitarColarExcel();
-
-}
-function habilitarColarExcel() {
-
-    const tbody = document.getElementById("tbodyTrens");
-
-    if (!tbody) return;
-
-    tbody.querySelectorAll("input").forEach(input => {
-
-        input.onpaste = function (e) {
-
-            const texto =
-                (e.clipboardData || window.clipboardData).getData("text");
-
-            // Apenas uma célula → cola normalmente
-            if (!texto.includes("\t") && !texto.includes("\n")) {
-                return;
+            if (id === "tbodyViras") {
+                tr.innerHTML = `
+                    <td>
+                        <input type="text" class="form-control form-control-sm nomeVira"
+                               aria-label="Vira ${i} – Nome">
+                    </td>
+                    <td>
+                        <input type="text" class="form-control form-control-sm local"
+                               aria-label="Vira ${i} – Local">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+                continue;
             }
 
-            e.preventDefault();
+            tr.innerHTML = `
+                <td class="text-center fw-bold">${i}</td>
+                <td>
+                    <input type="text" class="form-control form-control-sm tue"
+                           aria-label="${rotulo} ${i} – TUE">
+                </td>
+                <td>
+                    <input type="text" class="form-control form-control-sm operador"
+                           aria-label="${rotulo} ${i} – Operador / Maquinista">
+                </td>
+                <td>
+                    <input type="text" class="form-control form-control-sm local"
+                           aria-label="${rotulo} ${i} – Local">
+                </td>
+            `;
 
-            const linhas = texto.trim().split(/\r?\n/);
-
-            const tdInicial = this.parentElement;
-            const trInicial = tdInicial.parentElement;
-
-            const linhaInicial =
-                Array.from(tbody.rows).indexOf(trInicial);
-
-            const colunaInicial =
-                tdInicial.cellIndex;
-
-            linhas.forEach((linha, i) => {
-
-                const valores = linha.split("\t");
-
-                valores.forEach((valor, j) => {
-
-                    const tr = tbody.rows[linhaInicial + i];
-
-                    if (!tr) return;
-
-                    const td = tr.cells[colunaInicial + j];
-
-                    if (!td) return;
-
-                    const inputDestino = td.querySelector("input");
-
-                    if (inputDestino) {
-                        inputDestino.value = valor.trim();
-                    }
-
-                });
-
-            });
-
-        };
-
+            tbody.appendChild(tr);
+        }
     });
 
+    habilitarColarExcel();
 }
-function limparFrota() {
 
-    if (!confirm("Deseja realmente limpar toda a tabela?")) return;
+function habilitarColarExcel() {
+    // O bloco colado preenche somente a seção de origem (trens ou viras).
+    SECOES_FROTA.forEach(({ id }) => {
+        const tbody = document.getElementById(id);
+        if (!tbody) return;
 
-    document.querySelectorAll("#tbodyTrens input").forEach(input => {
+        tbody.querySelectorAll("input").forEach(input => {
+            input.onpaste = function (e) {
+                const texto = (e.clipboardData || window.clipboardData).getData("text");
+                if (!texto.includes("\t") && !texto.includes("\n")) return;
 
-        input.value = "";
+                e.preventDefault();
+                const linhas = texto.trim().split(/\r?\n/);
+                const tdInicial = this.parentElement;
+                const trInicial = tdInicial.parentElement;
+                const linhaInicial = Array.from(tbody.rows).indexOf(trInicial);
+                const colunaInicial = tdInicial.cellIndex;
 
+                linhas.forEach((linha, i) => {
+                    linha.split("\t").forEach((valor, j) => {
+                        const tr = tbody.rows[linhaInicial + i];
+                        const td = tr?.cells[colunaInicial + j];
+                        const inputDestino = td?.querySelector("input");
+                        if (inputDestino) inputDestino.value = valor.trim();
+                    });
+                });
+            };
+        });
     });
+}
 
+function limparFrota() {
+    if (!confirm("Deseja realmente limpar toda a tabela, incluindo os viras?")) return;
+
+    SECOES_FROTA.forEach(({ id }) => {
+        document.querySelectorAll("#" + id + " input").forEach(input => {
+            input.value = "";
+        });
+    });
     document.querySelector("#tbodyTrens input")?.focus();
-
 }
 
 function mostrarModalRelatorio() {
@@ -403,128 +686,360 @@ function mostrarModalRelatorio() {
 
 }
 
+function coletarLinhasFrota(id) {
+    return Array.from(document.querySelectorAll("#" + id + " tr")).map(tr => ({
+        qtde: tr.cells[0].textContent.trim(),
+        trem: tr.querySelector(".tue").value.trim(),
+        local: tr.querySelector(".local").value.trim(),
+        operador: tr.querySelector(".operador").value.trim()
+    })).filter(item => item.trem || item.local || item.operador);
+}
+
 function salvarFrota() {
-
     const relatorio = JSON.parse(localStorage.getItem("relatorio"));
-
     if (!relatorio) return;
 
-    relatorio.frota = [];
-
-    document.querySelectorAll("#tbodyTrens tr").forEach(tr => {
-
-        const inputs = tr.querySelectorAll("input");
-
-        const qtde = tr.cells[0].textContent.trim();
-        const trem = inputs[0].value.trim();
-        const local = inputs[1].value.trim();
-        const operador = inputs[2].value.trim();
-
-        if (trem || local || operador) {
-
-            relatorio.frota.push({
-                qtde,
-                trem,
-                local,
-                operador
-            });
-
-        }
-
-    });
+    relatorio.frota = coletarLinhasFrota("tbodyTrens");
+    relatorio.virasFrota = Array.from(document.querySelectorAll("#tbodyViras tr")).map(tr => ({
+        nome: tr.querySelector(".nomeVira").value.trim(),
+        local: tr.querySelector(".local").value.trim()
+    })).filter(item => item.nome || item.local);
 
     localStorage.setItem("relatorio", JSON.stringify(relatorio));
-
-
 }
 
 function salvarChecklist() {
 
     const relatorio = JSON.parse(localStorage.getItem("relatorio"));
+    if (!relatorio) return;
 
-    relatorio.checklist = {
-
-        controleApresentacao: parseInt(document.getElementById("controleApresentacao").value) || 0,
-
-        frotaEquipada: parseInt(document.getElementById("frotaEquipada").value) || 0,
-
-        ausencias: parseInt(document.getElementById("ausencias").value) || 0,
-
-        viras: parseInt(document.getElementById("viras").value) || 0,
-
-        postoEscala: parseInt(document.getElementById("postoEscala").value) || 0,
-
-        outros: parseInt(document.getElementById("outros").value) || 0,
-
-        totalGestao: parseInt(document.getElementById("totalGestao").textContent, 10) || 0,
-
-        observacoes: document.getElementById("observacoesGestao").value
-
-    };
-
+    relatorio.checklist = calcularTotalGestao();
     localStorage.setItem("relatorio", JSON.stringify(relatorio));
 
     mostrarTela("fatos");
 
 }
 
-function adicionarOcorrencia() {
+// ===================================
+// Fatos relevantes: títulos e imagens
+// ===================================
+const anexosPorOcorrencia = new WeakMap();
+const imagensOcorrenciasMemoria = new Map();
+const anexosOcorrenciasPendentes = new Set();
+let bancoImagensOcorrencias = null;
 
-    numeroOcorrencia++;
-
-    const posto = document.getElementById("cmbPosto").value;
-
-    const container = document.getElementById("listaOcorrencias");
-
-    container.insertAdjacentHTML("beforeend", `
-
-        <div class="card mt-3">
-
-            <div class="card-header bg-light">
-
-                <strong>${numeroOcorrencia}ª Ocorrência</strong>
-
-            </div>
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <div class="col-md-3">
-
-                        <label class="form-label">Local</label>
-
-                        <input
-                            type="text"
-                            class="form-control localOcorrencia"
-                            value="${posto}"
-                            readonly>
-
-                    </div>
-
-                </div>
-
-                <div class="mt-3">
-
-                    <label class="form-label">Descrição</label>
-
-                    <textarea
-                        class="form-control descricaoOcorrencia"
-                        rows="6"
-                        placeholder="Descreva a ocorrência..."></textarea>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    `);
-
+function abrirBancoImagensOcorrencias() {
+    if (!bancoImagensOcorrencias) {
+        bancoImagensOcorrencias = new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+                reject(new Error("Armazenamento de imagens indisponível."));
+                return;
+            }
+            const pedido = window.indexedDB.open("logistica_tracao_ocorrencias", 1);
+            pedido.onupgradeneeded = () => {
+                const banco = pedido.result;
+                if (!banco.objectStoreNames.contains("imagens")) {
+                    banco.createObjectStore("imagens", { keyPath: "id" });
+                }
+            };
+            pedido.onsuccess = () => resolve(pedido.result);
+            pedido.onerror = () => reject(pedido.error || new Error("Falha no armazenamento das imagens."));
+            pedido.onblocked = () => reject(new Error("Banco de imagens bloqueado."));
+        });
+    }
+    return bancoImagensOcorrencias;
 }
 
-function salvarFatos() {
+async function persistirImagemOcorrencia(id, blob) {
+    // O localStorage fica somente com as referências; os arquivos ficam no IndexedDB.
+    imagensOcorrenciasMemoria.set(id, blob);
+    try {
+        const banco = await abrirBancoImagensOcorrencias();
+        await new Promise((resolve, reject) => {
+            const transacao = banco.transaction("imagens", "readwrite");
+            transacao.objectStore("imagens").put({ id, blob });
+            transacao.oncomplete = resolve;
+            transacao.onerror = () => reject(transacao.error);
+            transacao.onabort = () => reject(transacao.error);
+        });
+        return true;
+    } catch (erro) {
+        // A imagem continua utilizável nesta sessão se o navegador não permitir IndexedDB.
+        return false;
+    }
+}
 
+async function obterImagemOcorrencia(id) {
+    if (imagensOcorrenciasMemoria.has(id)) {
+        return imagensOcorrenciasMemoria.get(id);
+    }
+    const banco = await abrirBancoImagensOcorrencias();
+    return new Promise((resolve, reject) => {
+        const pedido = banco.transaction("imagens", "readonly")
+            .objectStore("imagens").get(id);
+        pedido.onsuccess = () => resolve(pedido.result?.blob || null);
+        pedido.onerror = () => reject(pedido.error);
+    });
+}
+
+async function excluirImagemOcorrencia(id) {
+    imagensOcorrenciasMemoria.delete(id);
+    try {
+        const banco = await abrirBancoImagensOcorrencias();
+        const transacao = banco.transaction("imagens", "readwrite");
+        transacao.objectStore("imagens").delete(id);
+    } catch (erro) {
+        // A referência já foi removida da ocorrência.
+    }
+}
+
+async function prepararImagemOcorrencia(arquivo) {
+    if (!arquivo?.type?.startsWith("image/")) {
+        throw new Error("O arquivo não é uma imagem.");
+    }
+    const url = URL.createObjectURL(arquivo);
+    try {
+        const imagem = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("Não foi possível abrir a imagem."));
+            img.src = url;
+        });
+
+        const larguraOriginal = imagem.naturalWidth;
+        const alturaOriginal = imagem.naturalHeight;
+        if (!larguraOriginal || !alturaOriginal) throw new Error("Imagem inválida.");
+
+        // Mantém a qualidade original de PNGs e JPEGs comuns. Imagens muito
+        // grandes ou de outros formatos são normalizadas para o PDF.
+        const escala = Math.min(1, 4096 / Math.max(larguraOriginal, alturaOriginal));
+        const largura = Math.max(1, Math.round(larguraOriginal * escala));
+        const altura = Math.max(1, Math.round(alturaOriginal * escala));
+        const manterOriginal = escala === 1 && ["image/png", "image/jpeg"].includes(arquivo.type);
+        let blob = arquivo;
+        let formato = arquivo.type === "image/jpeg" ? "JPEG" : "PNG";
+        if (!manterOriginal) {
+            const canvas = document.createElement("canvas");
+            canvas.width = largura;
+            canvas.height = altura;
+            const contexto = canvas.getContext("2d");
+            if (!contexto) throw new Error("Não foi possível preparar a imagem.");
+            contexto.drawImage(imagem, 0, 0, largura, altura);
+            blob = await new Promise((resolve, reject) => {
+                canvas.toBlob(resultado => resultado
+                    ? resolve(resultado)
+                    : reject(new Error("Não foi possível converter a imagem.")), "image/png");
+            });
+            formato = "PNG";
+        }
+        return { blob, largura, altura, formato };
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+function atualizarPreviaImagensOcorrencia(card) {
+    const estado = anexosPorOcorrencia.get(card);
+    const lista = card.querySelector(".previewsImagensOcorrencia");
+    lista.replaceChildren();
+
+    estado.imagens.forEach((imagem, indice) => {
+        const item = document.createElement("div");
+        item.className = "border rounded p-2 bg-white";
+        item.style.width = "min(100%, 235px)";
+
+        const previa = document.createElement("img");
+        previa.src = imagem.urlPrevia;
+        previa.alt = "Imagem " + (indice + 1) + " da ocorrência";
+        previa.className = "d-block w-100 rounded border bg-light";
+        previa.style.height = "128px";
+        previa.style.objectFit = "contain";
+
+        const rodape = document.createElement("div");
+        rodape.className = "d-flex justify-content-between align-items-center gap-2 mt-2";
+
+        const nome = document.createElement("small");
+        nome.textContent = "Imagem " + (indice + 1);
+        nome.className = "text-muted";
+        nome.title = imagem.nome;
+
+        const remover = document.createElement("button");
+        remover.type = "button";
+        remover.className = "btn btn-sm btn-outline-danger";
+        remover.textContent = "Remover";
+        remover.setAttribute("aria-label", "Remover imagem " + (indice + 1));
+        remover.addEventListener("click", () => {
+            document.getElementById("statusFatos").textContent = "";
+            estado.imagens = estado.imagens.filter(item => item.id !== imagem.id);
+            URL.revokeObjectURL(imagem.urlPrevia);
+            excluirImagemOcorrencia(imagem.id);
+            atualizarPreviaImagensOcorrencia(card);
+            const status = card.querySelector(".statusImagensOcorrencia");
+            const temporaria = estado.imagens.some(item => !item.persistida);
+            status.classList.toggle("text-danger", temporaria);
+            status.textContent = estado.imagens.length
+                ? estado.imagens.length + " imagem(ns) anexada(s)." + (temporaria
+                    ? " Mantenha a página aberta até finalizar o PDF." : "")
+                : "";
+        });
+
+        rodape.append(nome, remover);
+        item.append(previa, rodape);
+        lista.appendChild(item);
+    });
+    lista.hidden = estado.imagens.length === 0;
+}
+
+function enfileirarImagensOcorrencia(card, arquivos) {
+    const estado = anexosPorOcorrencia.get(card);
+    const imagens = Array.from(arquivos || []);
+    if (!imagens.length) return Promise.resolve();
+
+    document.getElementById("statusFatos").textContent = "";
+    const status = card.querySelector(".statusImagensOcorrencia");
+    const tarefa = estado.fila.then(async () => {
+        status.classList.remove("text-danger");
+        status.textContent = "Preparando imagens...";
+        const falhas = [];
+        let somenteSessao = false;
+
+        for (const arquivo of imagens) {
+            try {
+                const preparada = await prepararImagemOcorrencia(arquivo);
+                const id = window.crypto?.randomUUID?.()
+                    || "img-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+                const persistida = await persistirImagemOcorrencia(id, preparada.blob);
+                somenteSessao ||= !persistida;
+                estado.imagens.push({
+                    id,
+                    nome: arquivo.name || "Printscreen",
+                    largura: preparada.largura,
+                    altura: preparada.altura,
+                    formato: preparada.formato,
+                    persistida,
+                    urlPrevia: URL.createObjectURL(preparada.blob)
+                });
+            } catch (erro) {
+                falhas.push(arquivo.name || "Imagem colada");
+            }
+        }
+
+        atualizarPreviaImagensOcorrencia(card);
+        const advertencias = [];
+        if (falhas.length) advertencias.push("Não foi possível anexar: " + falhas.join(", ") + ".");
+        if (somenteSessao || estado.imagens.some(item => !item.persistida)) advertencias.push("Armazenamento indisponível: mantenha esta página aberta até finalizar o PDF.");
+        if (advertencias.length) {
+            status.classList.add("text-danger");
+            status.textContent = advertencias.join(" ");
+        } else {
+            status.textContent = estado.imagens.length
+                ? estado.imagens.length + " imagem(ns) anexada(s)." : "";
+        }
+    });
+
+    estado.fila = tarefa.catch(() => {});
+    anexosOcorrenciasPendentes.add(tarefa);
+    tarefa.then(
+        () => anexosOcorrenciasPendentes.delete(tarefa),
+        () => anexosOcorrenciasPendentes.delete(tarefa)
+    );
+    return tarefa;
+}
+
+async function aguardarImagensOcorrencias() {
+    while (anexosOcorrenciasPendentes.size) {
+        await Promise.allSettled([...anexosOcorrenciasPendentes]);
+    }
+}
+
+function adicionarOcorrencia() {
+    document.getElementById("statusFatos").textContent = "";
+    numeroOcorrencia++;
+    const container = document.getElementById("listaOcorrencias");
+    const numero = numeroOcorrencia;
+    const card = document.createElement("div");
+    card.className = "card mt-3 ocorrencia-card";
+    card.innerHTML = `
+        <div class="card-header bg-light">
+            <strong>${numero}ª Ocorrência</strong>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="tituloOcorrencia_${numero}">Título</label>
+                <input type="text" id="tituloOcorrencia_${numero}" class="form-control tituloOcorrencia"
+                       maxlength="200" placeholder="Informe o título da ocorrência">
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="descricaoOcorrencia_${numero}">Descrição</label>
+                <textarea id="descricaoOcorrencia_${numero}" class="form-control descricaoOcorrencia"
+                          rows="6" placeholder="Descreva a ocorrência..."></textarea>
+            </div>
+            <div>
+                <label class="form-label" for="imagensOcorrencia_${numero}">Imagens / printscreen</label>
+                <div class="border rounded bg-light p-3 areaImagensOcorrencia"
+                     tabindex="0" aria-label="Área para colar ou arrastar as imagens da ocorrência">
+                    <input type="file" id="imagensOcorrencia_${numero}" class="form-control inputImagensOcorrencia"
+                           accept="image/*" multiple>
+                    <small class="text-muted d-block mt-2">Cole um print com Ctrl+V ou arraste as imagens para esta área.</small>
+                </div>
+                <small class="statusImagensOcorrencia form-text d-block" role="status"></small>
+                <div class="previewsImagensOcorrencia d-flex flex-wrap gap-2 mt-3" hidden></div>
+            </div>
+        </div>
+    `;
+
+    anexosPorOcorrencia.set(card, { imagens: [], fila: Promise.resolve() });
+    container.appendChild(card);
+    card.addEventListener("input", () => {
+        document.getElementById("statusFatos").textContent = "";
+    });
+    const input = card.querySelector(".inputImagensOcorrencia");
+    const area = card.querySelector(".areaImagensOcorrencia");
+
+    input.addEventListener("change", () => {
+        enfileirarImagensOcorrencia(card, input.files);
+        input.value = "";
+    });
+    // Ctrl+V funciona também diretamente na descrição, preservando colagens de texto.
+    card.addEventListener("paste", evento => {
+        const clipboard = evento.clipboardData;
+        const arquivos = Array.from(clipboard?.items || [])
+            .filter(item => item.kind === "file" && item.type.startsWith("image/"))
+            .map(item => item.getAsFile()).filter(Boolean);
+        if (!arquivos.length) {
+            arquivos.push(...Array.from(clipboard?.files || []).filter(item => item.type.startsWith("image/")));
+        }
+        if (arquivos.length) {
+            evento.preventDefault();
+            enfileirarImagensOcorrencia(card, arquivos);
+        }
+    });
+    area.addEventListener("dragover", evento => {
+        evento.preventDefault();
+        area.classList.add("border-primary");
+    });
+    area.addEventListener("dragleave", () => area.classList.remove("border-primary"));
+    area.addEventListener("drop", evento => {
+        evento.preventDefault();
+        area.classList.remove("border-primary");
+        enfileirarImagensOcorrencia(card, evento.dataTransfer?.files);
+    });
+}
+
+function coletarOcorrencias() {
+    return Array.from(document.querySelectorAll("#listaOcorrencias .ocorrencia-card")).map(card => {
+        const estado = anexosPorOcorrencia.get(card);
+        return {
+            titulo: card.querySelector(".tituloOcorrencia").value.trim(),
+            descricao: card.querySelector(".descricaoOcorrencia").value.trim(),
+            imagens: (estado?.imagens || []).map(({ id, nome, largura, altura, formato }) =>
+                ({ id, nome, largura, altura, formato }))
+        };
+    }).filter(ocorrencia => ocorrencia.titulo || ocorrencia.descricao || ocorrencia.imagens.length);
+}
+
+async function salvarFatos() {
+    await aguardarImagensOcorrencias();
     const relatorio = JSON.parse(localStorage.getItem("relatorio"));
 
     if (!relatorio) {
@@ -532,285 +1047,162 @@ function salvarFatos() {
         return;
     }
 
-    relatorio.ocorrencias = [];
-
-    const locais = document.querySelectorAll(".localOcorrencia");
-    const descricoes = document.querySelectorAll(".descricaoOcorrencia");
-
-    for (let i = 0; i < locais.length; i++) {
-
-        const local = locais[i].value.trim();
-        const descricao = descricoes[i].value.trim();
-
-        // Salva apenas ocorrências preenchidas
-        if (local !== "" || descricao !== "") {
-
-            relatorio.ocorrencias.push({
-                local: local,
-                descricao: descricao
-            });
-
-        }
-
-    }
-
+    relatorio.ocorrencias = coletarOcorrencias();
     localStorage.setItem("relatorio", JSON.stringify(relatorio));
 
-    mostrarTela("locomotivas");
+    document.getElementById("statusFatos").textContent = "Ocorrências salvas.";
+}
 
-    if (numeroLocomotiva === 0) {
-        adicionarLocomotiva();
+async function gerarSecaoFatosRelevantes(doc, ocorrencias) {
+    const margem = 14;
+    const largura = doc.internal.pageSize.getWidth() - margem * 2;
+    const limite = doc.internal.pageSize.getHeight() - 18;
+    const alturaLinha = 4.8;
+    let y = 20;
+
+    function iniciarPagina(continuacao = false) {
+        doc.addPage();
+        y = 20;
+        doc.setTextColor(0, 0, 0);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.text(continuacao ? "FATOS RELEVANTES (continuação)" : "FATOS RELEVANTES", margem, y);
+        y += 8;
     }
 
-}
-let numeroLocomotiva = 0;
+    function alturaCabecalho(texto) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        return doc.splitTextToSize(texto, largura - 8).length * 5 + 6;
+    }
 
-function salvarLocomotivas() {
+    function cabecalhoOcorrencia(texto) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        const linhas = doc.splitTextToSize(texto, largura - 8);
+        const altura = linhas.length * 5 + 6;
+        doc.setFillColor(232, 241, 253);
+        doc.setDrawColor(190, 209, 232);
+        doc.roundedRect(margem, y, largura, altura, 1.5, 1.5, "FD");
+        doc.setTextColor(22, 59, 99);
+        for (let i = 0; i < linhas.length; i++) {
+            doc.text(linhas[i], margem + 4, y + 5 + i * 5);
+        }
+        doc.setTextColor(0, 0, 0);
+        y += altura + 5;
+    }
 
-    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
+    async function prepararAnexoPDF(imagem, indice, i, textoContinuacao) {
+        const blob = await obterImagemOcorrencia(imagem.id);
+        if (!blob) throw new Error("Imagem " + (i + 1) + " da ocorrência " + (indice + 1) + " não encontrada.");
+        const dados = new Uint8Array(await blob.arrayBuffer());
+        const props = doc.getImageProperties(dados);
+        if (!props.width || !props.height) throw new Error("Imagem inválida na ocorrência " + (indice + 1) + ".");
+        const alturaMaxima = limite - (28 + alturaCabecalho(textoContinuacao) + 5) - 12;
+        const escala = Math.min(largura / props.width, alturaMaxima / props.height);
+        return {
+            dados,
+            formato: imagem.formato || props.fileType,
+            w: props.width * escala,
+            h: props.height * escala
+        };
+    }
 
-    relatorio.locomotivas = [];
+    iniciarPagina();
+    if (!ocorrencias?.length) {
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text("Nenhuma ocorrência registrada.", margem, y);
+        return y + 10;
+    }
 
-    document.querySelectorAll("#listaLocomotivas .card").forEach(card => {
+    for (let indice = 0; indice < ocorrencias.length; indice++) {
+        const ocorrencia = ocorrencias[indice];
+        const titulo = String(ocorrencia.titulo || "").trim();
+        const textoCabecalho = "Ocorrência " + (indice + 1) + (titulo ? " – " + titulo : "");
+        const textoContinuacao = textoCabecalho + " (continuação)";
+        const descricao = String(ocorrencia.descricao || "").trim();
+        const imagens = Array.isArray(ocorrencia.imagens) ? ocorrencia.imagens : [];
+        // Quando há somente imagem, mantém o título junto ao primeiro anexo.
+        const primeiroAnexo = !descricao && imagens.length
+            ? await prepararAnexoPDF(imagens[0], indice, 0, textoContinuacao) : null;
+        const reservaInicial = primeiroAnexo ? primeiroAnexo.h + 17 : 14;
+        if (y + alturaCabecalho(textoCabecalho) + reservaInicial > limite) iniciarPagina(true);
+        cabecalhoOcorrencia(textoCabecalho);
 
-        relatorio.locomotivas.push({
+        // Quebra descrições longas no limite da página, repetindo a identificação.
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        const linhas = descricao ? doc.splitTextToSize(descricao, largura - 4) : [];
 
-            trem: card.querySelector(".trem").value,
-            operador1: card.querySelector(".operador1").value,
-            operador2: card.querySelector(".operador2").value,
+        for (const linha of linhas) {
+            if (y + alturaLinha > limite) {
+                iniciarPagina(true);
+                cabecalhoOcorrencia(textoContinuacao);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10);
+            }
+            doc.text(linha, margem + 2, y + 3);
+            y += alturaLinha;
+        }
+        if (linhas.length) y += 4;
 
-            atendeSA: card.querySelector(".atendeSA").value,
-            numeroSA: card.querySelector(".numeroSA").value,
+        // Imagens em ordem de anexo, ajustadas proporcionalmente e sem recorte.
+        for (let i = 0; i < imagens.length; i++) {
+            const anexo = i === 0 && primeiroAnexo
+                ? primeiroAnexo : await prepararAnexoPDF(imagens[i], indice, i, textoContinuacao);
+            const { dados, formato, w, h } = anexo;
+            if (y + h + 11 > limite) {
+                iniciarPagina(true);
+                cabecalhoOcorrencia(textoContinuacao);
+            }
 
-            local: card.querySelector(".local").value,
-            km: card.querySelector(".km").value,
-            diesel: card.querySelector(".diesel").value,
-            horimetro: card.querySelector(".horimetro").value,
-            calcos: card.querySelector(".calcos").value,
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.setTextColor(75, 85, 99);
+            doc.text("Imagem " + (i + 1) + " de " + imagens.length, margem, y + 3);
+            doc.setTextColor(0, 0, 0);
+            y += 6;
+            doc.addImage(dados, formato, margem + (largura - w) / 2, y, w, h, undefined, "SLOW");
+            y += h + 5;
+        }
 
-            talha: card.querySelector(".talha").value,
-            kitSOS: card.querySelector(".kitSOS").value,
-            mangotes: card.querySelector(".mangotes").value,
-            chaves: card.querySelector(".chaves").value,
-            ferramentas: card.querySelector(".ferramentas").value,
-            adaptador: card.querySelector(".adaptador").value,
-            niveis: card.querySelector(".niveis").value,
-
-            observacoesGerais: card.querySelector(".observacoesGerais").value
-
-        });
-
-    });
-
-    localStorage.setItem(
-        "relatorio",
-        JSON.stringify(relatorio)
-    );
-
-    mostrarTela("historico");
-
-}
-
-function toggleSA(select){
-
-    const card = select.closest(".card");
-    const campo = card.querySelector(".campoSA");
-
-    campo.style.display =
-        select.value === "Sim"
-            ? "block"
-            : "none";
-
-}
-
-function adicionarLocomotiva() {
-
-    numeroLocomotiva++;
-
-    const container = document.getElementById("listaLocomotivas");
-
-    container.insertAdjacentHTML("beforeend", `
-
-<div class="card shadow-sm mt-3">
-
-    <div class="card-header bg-primary text-white">
-        <strong>Locomotiva ${numeroLocomotiva}</strong>
-    </div>
-
-    <div class="card-body">
-
-        <div class="row g-3">
-
-            <div class="col-md-2">
-                <label class="form-label">Trem</label>
-                <input type="text" class="form-control trem">
-            </div>
-
-            <div class="col-md-5">
-                <label class="form-label">Operador 1</label>
-                <input type="text" class="form-control operador1">
-            </div>
-
-            <div class="col-md-5">
-                <label class="form-label">Operador 2</label>
-                <input type="text" class="form-control operador2">
-            </div>
-
-        </div>
-
-        <hr>
-
-        <div class="row g-3 align-items-end">
-
-            <div class="col-md-3">
-                <label class="form-label">Atendendo SA</label>
-                <select class="form-select atendeSA" onchange="toggleSA(this)">
-                    <option value="Não">Não</option>
-                    <option value="Sim">Sim</option>
-                </select>
-            </div>
-
-            <div class="col-md-4 campoSA" style="display:none;">
-                <label class="form-label">Número da SA</label>
-                <input
-                    type="text"
-                    class="form-control numeroSA"
-                    placeholder="Informe o número da SA">
-            </div>
-
-        </div>
-
-        <hr>
-
-        <div class="row g-3">
-
-            <div class="col-md-3">
-                <label class="form-label">Local</label>
-                <input type="text" class="form-control local">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">KM</label>
-                <input type="number" class="form-control km">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Diesel</label>
-                <input type="number" class="form-control diesel">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Horímetro</label>
-                <input type="number" class="form-control horimetro">
-            </div>
-
-        </div>
-
-        <hr>
-
-        <div class="row g-3">
-
-            <div class="col-md-3">
-                <label class="form-label">Calços</label>
-                <select class="form-select calcos">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Talha</label>
-                <select class="form-select talha">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Kit SOS</label>
-                <select class="form-select kitSOS">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Mangueiras / Mangotes</label>
-                <select class="form-select mangotes">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-        </div>
-
-        <div class="row g-3 mt-1">
-
-            <div class="col-md-3">
-                <label class="form-label">Chaves de Mangueira</label>
-                <select class="form-select chaves">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Ferramentas</label>
-                <select class="form-select ferramentas">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Adaptador de Engate</label>
-                <select class="form-select adaptador">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label">Níveis</label>
-                <select class="form-select niveis">
-                    <option value="Sim">Sim</option>
-                    <option value="Não">Não</option>
-                </select>
-            </div>
-
-        </div>
-
-        <hr>
-
-        <label class="form-label">
-            <strong>Observações Gerais</strong>
-        </label>
-
-        <textarea
-            class="form-control observacoesGerais"
-            rows="4"
-            placeholder="Digite as observações..."></textarea>
-
-    </div>
-
-</div>
-
-`);
-
+        if (!linhas.length && !imagens.length) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(10);
+            doc.text("Sem descrição.", margem + 2, y + 3);
+            y += 8;
+        }
+        y += 5;
+    }
+    return y;
 }
 
 async function gerarPDF() {
+
+    if (relatorioIniciado && !validarBuscaApoios()) return;
+
+    await aguardarImagensOcorrencias();
 
     const { jsPDF } = window.jspdf;
 
     const doc = new jsPDF({
         orientation: "portrait",
         unit: "mm",
-        format: "a4"
+        format: "a4",
+        compress: true,
+        putOnlyUsedFonts: true
     });
 
     const relatorio =
         JSON.parse(localStorage.getItem("relatorio")) || {};
+
+    if (relatorioIniciado && relatorio.identificacao) {
+        relatorio.checklist = calcularTotalGestao();
+        // Inclui os fatos preenchidos mesmo ao finalizar diretamente nesta aba.
+        relatorio.ocorrencias = coletarOcorrencias();
+        localStorage.setItem("relatorio", JSON.stringify(relatorio));
+    }
 
     const largura = doc.internal.pageSize.getWidth();
 
@@ -873,9 +1265,14 @@ doc.autoTable({
 
     body: [
 
-        ["Escalante", identificacao.escalante || ""],
+        ["Escalante Principal", identificacao.escalante || ""],
 
-        ["Matrícula", identificacao.matricula || ""],
+        ...(Array.isArray(identificacao.apoios) ? identificacao.apoios : []).slice(0, 2).map(apoio => [
+            apoio.tipo === "Treinando" ? "Escalante Treinando" : "Escalante Apoio",
+            apoio.nomeCompleto || cadastroOperadores.find(registro =>
+                registro.nomeGuerra === apoio.nomeGuerra && registro.linha === apoio.linha
+            )?.nomeCompleto || "Nome completo não identificado"
+        ]),
 
         ["Local", identificacao.local || ""],
 
@@ -898,75 +1295,100 @@ doc.autoTable({
 y = doc.lastAutoTable.finalY + 10;
 
 //==========================
-// GESTÃO DE OPERADORES
+// GESTÃO OPERACIONAL (CHECK LIST)
 //==========================
-//doc.addPage();
-//y = 20;
-doc.setFont("helvetica","bold");
+doc.addPage();
+y = 20;
+doc.setFont("helvetica", "bold");
 doc.setFontSize(14);
-doc.text("GESTÃO DE OPERADORES", 14, y);
-
-y += 5;
+doc.text("GESTÃO OPERACIONAL", 14, y);
+y += 6;
 
 const checklist = relatorio.checklist || {};
+const turnoGestao = identificacao.turno || "Noite";
+const referenciaGestao = identificacao.data
+    ? identificacao.data.split("-").reverse().join("/")
+    : "—";
+
+doc.setFontSize(10);
+doc.setFont("helvetica", "normal");
+doc.text("Data de referência: " + referenciaGestao, 14, y);
+y += 3;
+
+const linhasGestao = [
+    ["", "Oferta de trens", "section"],
+    [checklist.ofertaTrens ?? 0, `Programação de oferta de trens${checklist.detalheDut ? " (" + checklist.detalheDut + ")" : ""}`, "entry"],
+    [checklist.viras ?? 0, `Viras${checklist.detalheViras ? " (" + checklist.detalheViras + ")" : ""}`, "entry"],
+    [checklist.totalNecessario ?? 0, "Quantidade necessária para equipagem e início de operação", "total"],
+    ["", "Gestão Trivia", "section"],
+    [checklist.controleApresentacao ?? 0, `(+) Operadores Trivia – turno ${turnoGestao} (geral, incluindo treinandos e escalantes)`, "base"],
+    [checklist.postoEscala ?? 0, "(-) Escalante", "deduction"],
+    [checklist.fiscalTrivia ?? 0, "(-) Fiscal Oficina Luz", "deduction"],
+    [checklist.treinandosTrivia ?? 0, "(-) Operadores treinandos", "deduction"],
+    [checklist.outros ?? 0, "(-) Outros motivos operacionais", "deduction"],
+    [checklist.ausencias ?? 0, "(-) Ausência Trivia", "risk"],
+    [checklist.gestaoTrivia ?? 0, "(=) Gestão Trivia", "total"],
+    ["", "Gestão CPTM", "section"],
+    [checklist.maquinistasCptm ?? 0, `(+) Maquinistas CPTM – turno ${turnoGestao} (geral, incluindo reserva técnica operacional)`, "base"],
+    [checklist.escalanteCptm ?? 0, "(-) Escalante – CPTM", "deduction"],
+    [checklist.fiscalCptm ?? 0, "(-) Fiscal Oficina Luz – CPTM", "deduction"],
+    [checklist.reservaCptm ?? 0, "(-) Reserva operacional CPTM (uso somente na ausência CPTM)", "deduction"],
+    [checklist.ausenciasCptm ?? 0, "(-) Ausência CPTM", "risk"],
+    [checklist.vagasCptm ?? 0, "(-) Vagas da escala CPTM (diminuem a reserva operacional CPTM)", "risk"],
+    [checklist.reservaConsiderada ?? 0, "Reserva operacional considerada (após desconto das vagas)", "info"],
+    [checklist.gestaoCptm ?? 0, "(=) Gestão CPTM", "total"],
+    ["", "Gestão operacional para rendição", "section"],
+    [checklist.totalGestao ?? 0, "(=) Gestão operadores/maquinistas (Trivia + CPTM - POT)", "total"],
+    [checklist.prioridadeCptm ?? 0, "(-) Maquinistas CPTM com prioridade de rendição, faixa 21h a 21h20 / saída 05h a 05h20", "risk"],
+    [checklist.prioridadeTrivia ?? 0, "(-) Operadores Trivia, faixa 21h a 21h20 / saída 05h a 05h20", "risk"],
+    [checklist.totalRendicao ?? 0, "(=) Gestão operacional para rendição desta faixa horária", "total"],
+    ["", "Horas extras realizadas", "section"],
+    [checklist.extrasCptm ?? 0, "Extras realizadas – CPTM", "risk"],
+    [checklist.extrasTrivia ?? 0, "Extras realizadas – Trivia", "risk"],
+    [checklist.totalExtras ?? ((Number(checklist.extrasTrivia) || 0) + (Number(checklist.extrasCptm) || 0)), "Extras realizadas", "total"],
+];
+
+const coresGestao = {
+    section: [237, 243, 250],
+    entry: [245, 250, 255],
+    deduction: [245, 250, 255],
+    base: [255, 243, 203],
+    risk: [255, 240, 240],
+    total: [224, 243, 229],
+    info: [248, 250, 252]
+};
 
 doc.autoTable({
-
     startY: y,
-
     theme: "grid",
-
-    head: [["Item", "Quantidade"]],
-
-    body: [
-
-        ["Controle de Apresentação", checklist.controleApresentacao || 0],
-
-        ["Frota Equipada", checklist.frotaEquipada || 0],
-
-        ["Ausências", checklist.ausencias || 0],
-
-        ["Viras", checklist.viras || 0],
-
-        ["Posto Escala", checklist.postoEscala || 0],
-
-        ["Outros", checklist.outros || 0],
-
-        ["Total Gestão", checklist.totalGestao || 0]
-
-    ],
-
-    styles:{
-        fontSize:10
-    },
-
-    headStyles:{
-        fillColor:[13,110,253]
+    head: [["Quantidade", "Gestão operacional"]],
+    body: linhasGestao.map(linha => linha.slice(0, 2)),
+    margin: { top: 14, bottom: 14 },
+    styles: { fontSize: 8.5, cellPadding: 1.5, overflow: "linebreak", textColor: [35, 47, 62] },
+    headStyles: { fillColor: [22, 59, 99], textColor: [255, 255, 255] },
+    columnStyles: { 0: { cellWidth: 25, halign: "center" } },
+    didParseCell: function (dados) {
+        if (dados.section !== "body") return;
+        const linha = linhasGestao[dados.row.index];
+        if (!linha) return;
+        const tipo = linha[2];
+        if (dados.column.index === 1 || tipo === "section" || tipo === "total") {
+            dados.cell.styles.fillColor = coresGestao[tipo];
+        }
+        if (tipo === "section" || tipo === "base" || tipo === "total") {
+            dados.cell.styles.fontStyle = "bold";
+        }
+        if (tipo === "risk" && dados.column.index === 1) {
+            dados.cell.styles.textColor = [159, 37, 45];
+        }
+        if (tipo === "total") {
+            dados.cell.styles.textColor = dados.column.index === 0 && Number(linha[0]) < 0
+                ? [180, 35, 53] : [23, 99, 54];
+        }
     }
-
 });
 
 y = doc.lastAutoTable.finalY + 5;
-
-//obsercações após frota equipada
-doc.addPage();
-y = 20;
-doc.setFont("helvetica","bold");
-doc.setFontSize(11);
-doc.text("Observações:", 14, y);
-
-y += 5;
-
-doc.setFont("helvetica","normal");
-
-const obsFrota = doc.splitTextToSize(
-    relatorio.checklist?.observacoes || "Sem observações.",
-    180
-);
-
-doc.text(obsFrota, 14, y);
-
-y += (obsFrota.length * 5) + 8;
 
 //==========================
 // FROTA EQUIPADA
@@ -990,15 +1412,15 @@ if(relatorio.frota && relatorio.frota.length){
         head:[[
             "Qtde",
             "TUE",
-            "Local",
-            "Operador(a)"
+            "Operador(a) / Maquinista",
+            "Local"
         ]],
 
         body: relatorio.frota.map(item=>[
             item.qtde,
             item.trem,
-            item.local,
-            item.operador
+            item.operador,
+            item.local
         ]),
 
         headStyles:{
@@ -1024,308 +1446,50 @@ if(relatorio.frota && relatorio.frota.length){
 }
 
 //==========================
+// VIRAS
+//==========================
+if (y > doc.internal.pageSize.getHeight() - 38) {
+    doc.addPage();
+    y = 20;
+}
+
+doc.setTextColor(0, 0, 0);
+doc.setFont("helvetica", "bold");
+doc.setFontSize(13);
+doc.text("VIRAS", 14, y + 3);
+y += 8;
+
+const virasFrota = Array.isArray(relatorio.virasFrota) ? relatorio.virasFrota : [];
+if (virasFrota.length) {
+    doc.autoTable({
+        startY: y,
+        theme: "striped",
+        head: [["Nome", "Local"]],
+        body: virasFrota.map(item => [item.nome ?? item.operador ?? "", item.local || ""]),
+        columnStyles: { 0: { cellWidth: 118 }, 1: { cellWidth: 64 } },
+        headStyles: { fillColor: [13, 110, 253] },
+        styles: { fontSize: 10 },
+        margin: { top: 14, bottom: 17, left: 14, right: 14 },
+        rowPageBreak: "avoid"
+    });
+    y = doc.lastAutoTable.finalY + 5;
+} else {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Nenhum vira cadastrado.", 14, y + 3);
+    y += 10;
+}
+
+//==========================
 // FATOS RELEVANTES
 //==========================
-doc.addPage();
-y = 20;
-doc.setFont("helvetica","bold");
-doc.setFontSize(14);
-doc.text("FATOS RELEVANTES",14,y);
-
-y += 8;
-
-if (relatorio.ocorrencias && relatorio.ocorrencias.length) {
-
-    relatorio.ocorrencias.forEach((ocorrencia, index) => {
-
-        const texto = doc.splitTextToSize(
-            ocorrencia.descricao || "Sem descrição.",
-            170
-        );
-
-        const alturaCaixa = Math.max(
-            28,
-            (texto.length * 5) + 20
-        );
-
-        if (y + alturaCaixa > 270) {
-            doc.addPage();
-            y = 20;
-        }
-
-        doc.setDrawColor(180);
-
-        doc.roundedRect(
-            12,
-            y - 4,
-            186,
-            alturaCaixa,
-            2,
-            2
-        );
-
-        doc.setFontSize(11);
-        doc.setFont("helvetica","bold");
-        doc.text("Ocorrência " + (index + 1), 16, y + 2);
-
-        doc.setFont("helvetica","normal");
-        doc.text("Local: " + (ocorrencia.local || "-"), 16, y + 9);
-
-        doc.text(texto, 16, y + 16);
-
-        y += alturaCaixa + 8;
-
-    });
-
-} else {
-
-    doc.setFontSize(10);
-    doc.text("Nenhuma ocorrência registrada.",14,y);
-
-    y += 10;
-
-}
-//==========================
-// LOCOMOTIVAS
-//==========================
-
-// Verifica se há espaço para iniciar a seção
-if (y > 250) {
-    doc.addPage();
-    y = 20;
-}
-doc.addPage();
-y = 20;
-doc.setFont("helvetica","bold");
-doc.setFontSize(14);
-doc.text("LOCOMOTIVAS", 14, y);
-
-y += 8;
-
-if (relatorio.locomotivas && relatorio.locomotivas.length) {
-
-    relatorio.locomotivas.forEach((loc, index) => {
-
-// Altura aproximada de uma ficha completa
-const alturaFicha = 95;
-
-if (y + alturaFicha > 270) {
-    doc.addPage();
-    y = 20;
+try {
+    y = await gerarSecaoFatosRelevantes(doc, relatorio.ocorrencias || []);
+} catch (erro) {
+    alert("Não foi possível concluir o PDF dos fatos relevantes. Confira os anexos e tente novamente. " + erro.message);
+    return;
 }
 
-        // Moldura
-        doc.setDrawColor(120);
-        doc.roundedRect(12, y - 4, 186, 78, 2, 2);
-
-        doc.setFillColor(13,110,253);
-        doc.rect(12, y - 4, 186, 8, "F");
-
-        doc.setTextColor(255,255,255);
-        doc.setFont("helvetica","bold");
-        doc.setFontSize(12);
-
-        doc.text(`LOCOMOTIVA ${index + 1}`, 16, y + 1);
-
-        doc.setTextColor(0,0,0);
-        doc.setFont("helvetica","normal");
-        doc.setFontSize(10);
-
-        let yy = y + 10;
-
-        doc.text(`Trem: ${loc.trem || ""}`,16,yy);
-        doc.text(`Local: ${loc.local || ""}`,110,yy);
-
-        yy += 6;
-
-        doc.text(`Operador 1: ${loc.operador1 || ""}`,16,yy);
-
-        yy += 6;
-
-        doc.text(`Operador 2: ${loc.operador2 || ""}`,16,yy);
-
-        yy += 6;
-
-        doc.text(`Atendendo SA: ${loc.atendeSA || ""}`,16,yy);
-
-        if(loc.atendeSA==="Sim"){
-            doc.text(`Nº SA: ${loc.numeroSA || ""}`,110,yy);
-        }
-
-        yy += 6;
-
-        doc.text(`KM: ${loc.km || ""}`,16,yy);
-        doc.text(`Diesel: ${loc.diesel || ""}`,70,yy);
-        doc.text(`Horímetro: ${loc.horimetro || ""}`,130,yy);
-
-        yy += 8;
-
-        doc.autoTable({
-
-            startY: yy,
-
-            theme: "grid",
-
-            margin:{left:16,right:16},
-
-            head:[[
-                "Calços",
-                "Talha",
-                "Kit SOS",
-                "Mangueiras",
-                "Chaves",
-                "Ferramentas",
-                "Adaptador",
-                "Níveis"
-            ]],
-
-            body:[[
-                loc.calcos || "",
-                loc.talha || "",
-                loc.kitSOS || "",
-                loc.mangotes || "",
-                loc.chaves || "",
-                loc.ferramentas || "",
-                loc.adaptador || "",
-                loc.niveis || ""
-            ]],
-
-            styles:{
-                halign:"center",
-                fontSize:8
-            },
-
-            headStyles:{
-                fillColor:[13,110,253]
-            }
-
-        });
-
-        yy = doc.lastAutoTable.finalY + 6;
-
-        doc.setFont("helvetica","bold");
-        doc.text("Observações Gerais",16,yy);
-
-        yy += 5;
-
-        doc.setFont("helvetica","normal");
-
-        const obs = doc.splitTextToSize(
-            loc.observacoesGerais || "Sem observações.",
-            170
-        );
-
-        doc.text(obs,16,yy);
-
-        y = yy + (obs.length * 5) + 15;
-
-    });
-
-}else{
-
-    doc.setFontSize(10);
-    doc.text("Nenhuma locomotiva cadastrada.",14,y);
-
-    y += 10;
-
-}
-
-//==========================
-// QUILOMETRAGEM DA FROTA
-//==========================
-
-doc.addPage();
-
-y = 20;
-
-doc.setFont("helvetica","bold");
-doc.setFontSize(14);
-doc.text("QUILOMETRAGEM DA FROTA",14,y);
-
-y += 6;
-
-const quilometragem = relatorio.quilometragem || [];
-
-const dadosKm = quilometragem.filter(item =>
-    item.km1 ||
-    item.km2 ||
-    item.observacao
-);
-
-if(dadosKm.length){
-
-    doc.autoTable({
-
-        startY:y,
-
-        theme:"striped",
-
-        head:[[
-            "ID",
-            "Trem",
-            "Cab.1",
-            "KM",
-            "Cab.2",
-            "KM",
-            "Observações"
-        ]],
-
-        body:dadosKm.map(item=>[
-
-            item.id,
-
-            item.trem,
-
-            item.cabine1,
-
-            item.km1 || ""
-                      ? Number(item.km1).toLocaleString("pt-BR")
-                    : "",
-
-            item.cabine2,
-
-            item.km2 || ""
-                     ? Number(item.km2).toLocaleString("pt-BR")
-                    : "",
-
-            item.observacao || ""
-
-        ]),
-
-        styles:{
-            fontSize:8,
-            cellPadding:2
-        },
-
-        headStyles:{
-            fillColor:[13,110,253]
-        },
-
-        columnStyles:{
-
-            0:{cellWidth:18},
-            1:{cellWidth:30},
-            2:{cellWidth:18},
-            3:{cellWidth:18},
-            4:{cellWidth:18},
-            5:{cellWidth:18},
-            6:{cellWidth:60}
-
-        }
-
-    });
-
-}else{
-
-    doc.setFontSize(10);
-
-    doc.text(
-        "Nenhuma quilometragem registrada.",
-        14,
-        y
-    );
-
-}
 //==========================
 // RODAPÉ
 //==========================
@@ -1384,343 +1548,6 @@ const nomeArquivo =
 
 }
 
-function carregarQuilometragem() {
-
-    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
-
-    if (!relatorio) return;
-
-    const posto = relatorio.identificacao.local;
-
-    const div = document.getElementById("conteudoQuilometragem");
-
-    if (!div) return;
-
-    div.innerHTML = "";
-    habilitarColarQuilometragem();
-
-    // Seleciona automaticamente a frota
-    const frota = (posto === "SUZ") ? linha11 : linha12_13;
-
-    let html = `
-
-    <div class="row mb-3 align-items-center">
-
-    <div class="col-md-6">
-
-        <input
-            type="text"
-            id="pesquisaTrem"
-            class="form-control"
-            placeholder="Pesquisar por ID, Trem ou Cabine..."
-            onkeyup="filtrarQuilometragem()">
-
-    </div>
-
-    <div class="col-md-6 text-end">
-
-        <button
-            class="btn btn-success me-2"
-            onclick="salvarQuilometragem()">
-
-            <i class="bi bi-save"></i>
-            Salvar
-
-        </button>
-
-        <button
-            class="btn btn-danger"
-            onclick="limparQuilometragem()">
-
-            <i class="bi bi-trash"></i>
-            Limpar
-
-        </button>
-
-    </div>
-
-    <div class="table-responsive">
-
-        <table class="table table-bordered table-hover align-middle">
-
-            <thead class="table-primary">
-
-                <tr class="text-center">
-
-                    <th>ID</th>
-                    <th>Trem</th>
-                    <th>Cabine 1</th>
-                    <th style="width:120px">KM Cab. 1</th>
-                    <th>Cabine 2</th>
-                    <th style="width:120px">KM Cab. 2</th>
-                    <th style="min-width:300px">Observações</th>
-
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-    `;
-
-    frota.forEach((trem, index) => {
-
-        html += `
-
-            <tr
-                id="linhaKm_${index}"
-                data-id="${trem.id}"
-                data-trem="${trem.tue}"
-                data-cab1="${trem.cabine1}"
-                data-cab2="${trem.cabine2}">
-
-                <td class="text-center fw-bold">
-
-                    ${trem.id}
-
-                </td>
-
-                <td class="text-center">
-
-                    ${trem.tue}
-
-                </td>
-
-                <td class="text-center">
-
-                    ${trem.cabine1}
-
-                </td>
-
-                <td>
-
-                    <input
-                         type="text"
-                        class="form-control"
-                        id="km1_${index}"
-                        inputmode="numeric"
-                        oninput="formatarKM(this)">
-                </td>
-
-                <td class="text-center">
-
-                    ${trem.cabine2}
-
-                </td>
-
-                <td>
-
-                <input
-                     type="text"
-                    class="form-control"
-                    id="km2_${index}"
-                    inputmode="numeric"
-                    oninput="formatarKM(this)">
-
-                </td>
-
-                <td>
-
-                    <input
-                        type="text"
-                        class="form-control"
-                        id="obs_${index}"
-                        placeholder="Observações">
-
-                </td>
-
-            </tr>
-
-        `;
-
-    });
-
-    html += `
-
-            </tbody>
-
-        </table>
-
-    </div>
-
-    `;
- 
-    div.innerHTML = html;
-
-    habilitarColarQuilometragem();
-
-    const dados = relatorio.quilometragem || [];
-
-    frota.forEach((trem, index) => {
-
-        if (dados[index]) {
-
-            document.getElementById(`km1_${index}`).value =
-                dados[index].km1 || "";
-
-            document.getElementById(`km2_${index}`).value =
-                dados[index].km2 || "";
-
-            document.getElementById(`obs_${index}`).value =
-                dados[index].observacao || "";
-
-        }
-
-    });
-
-}
-
-function filtrarQuilometragem() {
-
-    const pesquisa = document
-        .getElementById("pesquisaTrem")
-        .value
-        .toUpperCase()
-        .trim();
-
-    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
-
-    if (!relatorio) return;
-
-    const frota =
-        relatorio.identificacao.local === "SUZ"
-            ? linha11
-            : linha12_13;
-
-    frota.forEach((trem, index) => {
-
-        const linha = document.getElementById(`linhaKm_${index}`);
-
-        if (!linha) return;
-
-        const texto = (
-            trem.id + " " +
-            trem.tue + " " +
-            trem.cabine1 + " " +
-            trem.cabine2
-        ).toUpperCase();
-
-        linha.style.display = texto.includes(pesquisa) ? "" : "none";
-
-    });
-
-}
-
-function salvarQuilometragem() {
-
-    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
-
-    if (!relatorio) return;
-
-    const frota =
-        relatorio.identificacao.local === "SUZ"
-            ? linha11
-            : linha12_13;
-
-    relatorio.quilometragem = [];
-
-    frota.forEach((trem, index) => {
-
-        relatorio.quilometragem.push({
-
-            id: trem.id,
-            trem: trem.tue,
-
-            cabine1: trem.cabine1,
-            km1: document.getElementById(`km1_${index}`).value.replace(/\./g, ""),
-
-            cabine2: trem.cabine2,
-            km2: document.getElementById(`km2_${index}`).value.replace(/\./g, ""),
-
-            observacao: document.getElementById(`obs_${index}`)?.value || ""
-
-        });
-
-    });
-
-    localStorage.setItem(
-        "relatorio",
-        JSON.stringify(relatorio)
-    );
-
-    alert("Quilometragem salva com sucesso.");
-
-}
-
-function habilitarColarQuilometragem() {
-
-    const tabela = document.querySelector("#conteudoQuilometragem tbody");
-
-    if (!tabela) return;
-
-    const primeiroCampo = document.getElementById("km1_0");
-
-    if (!primeiroCampo) return;
-
-    primeiroCampo.onpaste = function (e) {
-
-        e.preventDefault();
-
-        const texto = (e.clipboardData || window.clipboardData).getData("text");
-
-        const linhas = texto
-            .replace(/\r/g, "")
-            .split("\n")
-            .filter(l => l.trim() !== "");
-
-        linhas.forEach((linha, indice) => {
-
-            const colunas = linha.split("\t");
-
-const km1 = document.getElementById(`km1_${indice}`);
-const km2 = document.getElementById(`km2_${indice}`);
-
-if (km1)
-    km1.value = colunas[0] ? colunas[0].trim() : "";
-
-if (km2)
-    km2.value = colunas[2] ? colunas[2].trim() : "";
-
-        });
-
-    };
-
-}
-
-function limparQuilometragem() {
-
-    if (!confirm("Deseja limpar toda a quilometragem da frota?"))
-        return;
-
-    const relatorio = JSON.parse(localStorage.getItem("relatorio"));
-
-    if (!relatorio) return;
-
-    relatorio.quilometragem = [];
-
-    localStorage.setItem("relatorio", JSON.stringify(relatorio));
-
-    document.querySelectorAll("[id^='km1_']").forEach(campo => campo.value = "");
-    document.querySelectorAll("[id^='km2_']").forEach(campo => campo.value = "");
-    document.querySelectorAll("[id^='obs_']").forEach(campo => campo.value = "");
-
-    alert("Quilometragem limpa com sucesso.");
-
-}
-
-function formatarKM(input) {
-
-    let valor = input.value.replace(/\D/g, "");
-
-    if (valor === "") {
-        input.value = "";
-        return;
-    }
-
-    input.value = Number(valor).toLocaleString("pt-BR");
-
-}
-
 //----------------------
 // visualização do PDF
 //----------------------
@@ -1728,2816 +1555,4 @@ function visualizarPDF(doc) {
 
     window.open(doc.output("bloburl"), "_blank");
 
-    setTimeout(() => {
-        doc.save(nomeArquivo);
-    }, 500);
-
 }
-
-/* ==================================================
-   MÓDULO INTEGRADO — MONITORIA CPTM x TRIVIA
-   ================================================== */
-/*==================================================
-    GERADOR CPTM x TRIVIA
-==================================================*/
-
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
-
-/*==================================================
-    ELEMENTOS
-==================================================*/
-
-const pdfInput = document.getElementById("pdf");
-const excelInput = document.getElementById("excel");
-
-const btnPDF = document.getElementById("btnPDF");
-const btnExcel = document.getElementById("btnExcel");
-const btnCruzar = document.getElementById("btnCruzar");
-
-const btnCopiar = document.getElementById("copiar");
-const btnLimpar = document.getElementById("limpar");
-
-const resultado = document.getElementById("resultado");
-
-const bancoInput = document.getElementById("banco");
-const btnBanco = document.getElementById("btnBanco");
-
-const btnPostos = document.getElementById("btnPostos");
-const btnRendicoes = document.getElementById("btnRendicoes");
-
-const btnMonitoria = document.getElementById("btnMonitoria");
-const btnExcelMonitoria = document.getElementById("btnExcelMonitoria");
-
-if (btnMonitoria) btnMonitoria.addEventListener("click", gerarMonitoria);
-
-if (btnExcelMonitoria) btnExcelMonitoria.onclick = exportarExcel;
-
-
-/*==================================================
-    BASES
-==================================================*/
-
-let textoPDF = "";
-
-let maquinistas = [];
-
-let operadores = [];
-
-let resultadoFinal = [];
-
-let bancoCPTM = [];
-
-let bancoTrivia = [];
-
-let operadoresPostos = [];
-
-let turnoAtual = "";
-
-let operadoresMonitoria = [];
-
-let operadoresApoio = [];
-
-let operadoresIgnorados = [];
-
-let operadoresSemMonitoria = [];
-
-let maquinistasSemOperador = [];
-
-let dadosExcel = [];
-
-let vagasCPTM = [];
-
-let ocorrenciasPDF = [];
-
-let turnoCA = "";
-/*==================================================
-    EVENTOS
-==================================================*/
-
-//======================
-// BANCO
-//======================
-
-btnBanco.addEventListener("click",()=>{
-
-    bancoInput.click();
-
-});
-
-bancoInput.addEventListener("change",()=>{
-
-    if(bancoInput.files.length){
-
-        importarBanco();
-
-        document.getElementById("statusBanco").textContent =
-        "Carregado";
-
-        document.getElementById("statusBanco").className =
-        "fw-bold text-success";
-
-    }
-
-});
-
-//======================
-// PDF
-//======================
-
-btnPDF.addEventListener("click",()=>{
-
-    pdfInput.click();
-
-});
-
-pdfInput.addEventListener("change",()=>{
-
-    if(pdfInput.files.length){
-
-        gerarListaPDF();
-
-    }
-
-});
-
-//======================
-// GESTÃO
-//======================
-
-btnExcel.addEventListener("click",()=>{
-
-    excelInput.click();
-
-});
-
-excelInput.addEventListener("change",()=>{
-
-    if(excelInput.files.length){
-
-        carregarGestao();
-
-        document.getElementById("statusGestao").textContent =
-        "Carregada";
-
-        document.getElementById("statusGestao").className =
-        "fw-bold text-success";
-
-    }
-
-});
-
-//======================
-// PROCESSAMENTO
-//======================
-
-btnCruzar.addEventListener("click",cruzarDados);
-
-btnPostos.addEventListener("click",gerarPostos);
-
-btnRendicoes.addEventListener("click",gerarRendicoes);
-
-if (btnMonitoria) btnMonitoria.addEventListener("click",gerarMonitoria);
-
-//======================
-// RESULTADO
-//======================
-
-btnCopiar.addEventListener("click",copiarResultado);
-
-btnLimpar.addEventListener("click",limparTudo);
-
-//======================
-// BANCO LOCAL
-//======================
-
-bancoCPTM =
-JSON.parse(localStorage.getItem("bancoCPTM")) || [];
-
-bancoTrivia =
-JSON.parse(localStorage.getItem("bancoTrivia")) || [];
-
-
-/*==================================================
-    IMPORTAR BANCO DE NOMES DE GUERRA
-==================================================*/
-
-async function importarBanco(){
-
-    if(!bancoInput || !bancoInput.files.length) return;
-
-    const bytes = await bancoInput.files[0].arrayBuffer();
-    const workbook = XLSX.read(bytes,{type:"array"});
-
-    const novosCPTM = [];
-    const novosTrivia = [];
-
-    workbook.SheetNames.forEach(nomeAba=>{
-
-        const dados = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba],{header:1,defval:""});
-        if(!dados.length) return;
-
-        let cabecalho = -1;
-        for(let i=0;i<Math.min(dados.length,20);i++){
-            const linha = dados[i].map(v=>String(v||"").trim().toUpperCase());
-            if(linha.some(v=>v.includes("NOME")) && linha.some(v=>v.includes("GUERRA"))){
-                cabecalho=i;
-                break;
-            }
-        }
-        if(cabecalho<0) return;
-
-        const cab = dados[cabecalho].map(v=>String(v||"").trim().toUpperCase());
-        const idxNome = cab.findIndex(v=>v.includes("NOME") && !v.includes("GUERRA"));
-        const idxGuerra = cab.findIndex(v=>v.includes("GUERRA"));
-        const idxTipo = cab.findIndex(v=>["TIPO","EMPRESA","ORIGEM","SISTEMA"].includes(v));
-        if(idxNome<0 || idxGuerra<0) return;
-
-        const destinoAba = String(nomeAba).toUpperCase();
-        for(let i=cabecalho+1;i<dados.length;i++){
-            const linha=dados[i];
-            const nome=String(linha[idxNome]||"").trim();
-            const guerra=String(linha[idxGuerra]||"").trim();
-            if(!nome || !guerra) continue;
-            const tipo = idxTipo>=0 ? String(linha[idxTipo]||"").toUpperCase() : destinoAba;
-            const registro={nome,guerra};
-            if(tipo.includes("CPTM")) novosCPTM.push(registro);
-            else if(tipo.includes("TRIVIA")) novosTrivia.push(registro);
-            else {
-                // Se não houver identificação, mantém a primeira aba como CPTM e as demais como TRIVIA.
-                if(workbook.SheetNames.indexOf(nomeAba)===0) novosCPTM.push(registro);
-                else novosTrivia.push(registro);
-            }
-        }
-    });
-
-    if(novosCPTM.length) bancoCPTM = novosCPTM;
-    if(novosTrivia.length) bancoTrivia = novosTrivia;
-
-    localStorage.setItem("bancoCPTM",JSON.stringify(bancoCPTM));
-    localStorage.setItem("bancoTrivia",JSON.stringify(bancoTrivia));
-
-    if(document.getElementById("statusBanco")){
-        document.getElementById("statusBanco").textContent =
-            `${bancoCPTM.length} CPTM / ${bancoTrivia.length} TRIVIA`;
-        document.getElementById("statusBanco").className = "fw-bold text-success";
-    }
-}
-
-/*==================================================
-    GERAR LISTA PDF
-==================================================*/
-
-async function gerarListaPDF(){
-
-    if(!pdfInput.files.length){
-        alert("Selecione o PDF.");
-        return;
-    }
-
-    resultado.value = "Lendo PDF...\n";
-
-    textoPDF = "";
-    maquinistas = [];
-
-    await lerPDF(pdfInput.files[0]);
-
-    mostrarListaPDF();
-
-    document.getElementById("statusPDF").textContent =
-`${maquinistas.length} registros`;
-
-document.getElementById("statusPDF").className =
-"fw-bold text-success";
-
-    setTimeout(() => {
-
-        window.scrollTo({
-            top: document.body.scrollHeight,
-            behavior: "smooth"
-        });
-
-    }, 100);
-
-}
-/*==================================================
-    CARREGAR GESTÃO
-==================================================*/
-
-async function carregarGestao(){
-
-    if(!excelInput.files.length){
-
-        alert("Selecione a Gestão de Escala.");
-
-        return;
-
-    }
-
-    operadores = [];
-
-    operadoresPostos = [];
-
-    operadoresMonitoria = [];
-
-    operadoresApoio = [];
-
-    operadoresIgnorados = [];
-
-    await lerExcel(excelInput.files[0]);
-
-    console.table(
-        operadores.map(op=>({
-            nome: op.nome,
-            local: op.local,
-            maquinista: op.maquinista,
-            hora: op.horaMaquinista
-        }))
-    );
-
-    document.getElementById("statusGestao").textContent =
-        `${operadoresPostos.length} operadores`;
-
-    document.getElementById("statusGestao").className =
-        "fw-bold text-success";
-
-    document.getElementById("statusTurno").textContent =
-        turnoAtual;
-
-}
-/*==================================================
-    CRUZAR DADOS
-==================================================*/
-
-function cruzarDados(){
-
-    if(!operadores.length){
-
-        alert("Carregue a Gestão de Escala.");
-
-        return;
-
-    }
-
-    resultado.value = "";
-
-    resultadoFinal = [];
-
-    operadores.forEach(operador=>{
-
-        resultadoFinal.push({
-
-            cptm: buscarNomeGuerraCPTM(operador.maquinista),
-
-            hora: operador.horaMaquinista || operador.entrada,
-
-            trivia: buscarNomeGuerraTrivia(operador.nome),
-
-            local: operador.local,
-
-            situacao: operador.situacao,
-
-            observacoes: operador.observacoes
-
-        });
-
-    });
-
-    resultadoFinal.sort((a,b)=>{
-
-        if(a.hora !== b.hora){
-            return a.hora.localeCompare(b.hora);
-        }
-
-        return a.cptm.localeCompare(b.cptm);
-
-    });
-
-    resultadoFinal.forEach(item=>{
-
-        resultado.value +=
-`${item.cptm} ${item.hora} / ${item.trivia}\n`;
-
-    });
-
-}
-/*==================================================
-    LEITURA PDF
-==================================================*/
-
-async function lerPDF(file){
-
-    const bytes = await file.arrayBuffer();
-
-    const pdf = await pdfjsLib.getDocument({
-        data: bytes
-    }).promise;
-
-    maquinistas = [];
-    vagasCPTM = [];
-
-    for(let pagina=1; pagina<=pdf.numPages; pagina++){
-
-        const page = await pdf.getPage(pagina);
-
-        const content = await page.getTextContent();
-      //======================================
-// IDENTIFICA O TURNO PELO HORÁRIO
-//======================================
-
-const horarios = content.items
-    .map(item => item.str.trim())
-    .filter(txt => /^\d{2}:\d{2}$/.test(txt));
-
-const primeiraEntrada = horarios[0] || "";
-
-if(primeiraEntrada){
-
-    const hora = Number(primeiraEntrada.replace(":",""));
-
-    if(hora >= 400 && hora < 1200){
-
-        turnoCA = "MANHÃ";
-
-    }
-    else if(hora >= 1200 && hora < 1800){
-
-        turnoCA = "TARDE";
-
-    }
-    else{
-
-        turnoCA = "NOITE";
-
-    }
-
-}
-
-console.log("Primeira entrada:", primeiraEntrada);
-console.log("Turno identificado:", turnoCA);
-        const linhas = {};
-
-        content.items.forEach(item=>{
-
-            const y = Math.round(item.transform[5]);
-
-            if(!linhas[y]){
-
-                linhas[y] = [];
-
-            }
-
-            linhas[y].push(item);
-
-        });
-
-const listaLinhas = Object.keys(linhas)
-    .sort((a,b)=>b-a)
-    .map(y=>{
-
-        return linhas[y]
-            .sort((a,b)=>a.transform[4]-b.transform[4])
-            .map(i=>i.str)
-            .join(" ")
-            .replace(/\s+/g," ")
-            .trim();
-
-    });
-
-for(let i=0;i<listaLinhas.length;i++){
-
-    let linha = listaLinhas[i];
-
-    if(!linha) continue;
-
-    // Junta linhas quebradas
-    while(
-
-        i+1 < listaLinhas.length &&
-
-        /-\s*$/.test(linha)
-
-    ){
-
-        linha = linha.replace(/-\s*$/,"");
-
-        linha += " " + listaLinhas[++i];
-
-    }
-
-    processarLinhaPDF(linha);
-
-}
-
-    }
-
-    console.table(maquinistas);
-
-    console.table(vagasCPTM);
-    console.table(ocorrenciasPDF);
-
-    console.log(
-        `Maquinistas: ${maquinistas.length}`
-    );
-
-    console.log(
-        `Vagas: ${vagasCPTM.length}`
-    );
-console.log("Turno do CA:", turnoCA);
-
-document.getElementById("statusTurno").textContent = turnoCA || "--";
-}
-
-function processarLinhaPDF(linha){
-
-    linha = linha
-        .replace(/\s+/g," ")
-        .trim();
-
-    if(!linha) return;
-
-    const match = linha.match(
-        /^(.+?)\s+([A-Z]{2}\d{3})\s+(.+?)\s+(\d{2}:\d{2})(.*)$/
-    );
-
-    if(!match) return;
-
-    const posto = match[1].trim();
-
-    const escala = match[2].trim();
-
-    const nome = match[3].trim().toUpperCase();
-
-    const entrada = match[4].replace(":","");
-
-    const restante = match[5]
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g,"")
-        .toUpperCase();
-
-    //=========================================
-    // LINHAS ADMINISTRATIVAS
-    //=========================================
-
-    if(
-
-        nome.startsWith("TREIN.") ||
-
-        nome.startsWith("TREINAMENTO")
-
-    ){
-
-        return;
-
-    }
-
-    //=========================================
-    // VAGA CPTM
-    //=========================================
-
-    if(
-
-        /^(\d{2}:\d{2}|\d{4})$/.test(nome)
-
-    ){
-
-        vagasCPTM.push({
-
-            posto,
-
-            escala,
-
-            hora:entrada
-
-        });
-
-        return;
-
-    }
-
-    //=========================================
-    // OCORRÊNCIAS
-    //=========================================
-
-    const palavras = [
-
-        "AUSENCIA",
-
-        "FISCAL",
-
-        "CCM",
-
-        "FOLGA",
-
-        "APOIO"
-
-    ];
-
-    const encontrou = palavras.some(p=>
-
-        restante.includes(p)
-
-    );
-
-    if(encontrou){
-
-        ocorrenciasPDF.push({
-
-            posto,
-
-            escala,
-
-            nome,
-
-            entrada,
-
-            observacao:restante
-
-        });
-
-        return;
-
-    }
-
-    //=========================================
-    // MAQUINISTA
-    //=========================================
-
-    maquinistas.push({
-
-        posto,
-
-        escala,
-
-        nome,
-
-        entrada
-
-    });
-
-}
-/*==================================================
-    LEITURA EXCEL (UNIVERSAL)
-==================================================*/
-
-async function lerExcel(file){
-
-    const bytes = await file.arrayBuffer();
-
-    const workbook = XLSX.read(bytes,{type:"array"});
-
-  //======================================
-// LOCALIZA AS ABAS DE TURNO
-//======================================
-
-const abasTurno = workbook.SheetNames.filter(nome=>{
-
-    const nomeAba = nome
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g,"")
-        .toUpperCase()
-        .trim();
-
-    return ["MANHA","MANHÃ","TARDE","NOITE"].includes(nomeAba);
-
-});
-
-if(!abasTurno.length){
-
-    alert("Nenhuma aba de turno foi encontrada na Gestão de Escala.");
-
-    return;
-
-}
-
-let aba;
-
-// Apenas uma aba
-if(abasTurno.length===1){
-
-    aba = abasTurno[0];
-
-}
-// Mais de uma aba
-else{
-
-    const opcoes = abasTurno.join("\n");
-
-    const resposta = prompt(
-`Selecione o turno da Gestão:
-
-${opcoes}`
-    );
-
-    if(!resposta) return;
-
-    const turnoSelecionado = resposta
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g,"")
-        .toUpperCase()
-        .trim();
-
-    aba = abasTurno.find(nome=>
-
-        nome
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g,"")
-            .toUpperCase()
-            .trim()===turnoSelecionado
-
-    );
-
-    if(!aba){
-
-        alert("Turno inválido.");
-
-        return;
-
-    }
-
-}
-
-turnoAtual = aba;
-
-const sheet = workbook.Sheets[aba];
-    const dados = XLSX.utils.sheet_to_json(sheet,{
-        header:1,
-        defval:""
-    });
-
-    let linhaCabecalho = -1;
-
-    for(let i=0;i<dados.length;i++){
-
-        const linha = dados[i].map(v=>String(v||"").trim().toUpperCase());
-
-        if(
-            linha.includes("NOME COMPLETO") &&
-            linha.includes("LOCAL")
-        ){
-            linhaCabecalho=i;
-            break;
-        }
-
-    }
-
-    if(linhaCabecalho==-1){
-
-        alert("Cabeçalho da Gestão não encontrado.");
-
-        return;
-
-    }
-
-    const cab=dados[linhaCabecalho]
-        .map(v=>String(v||"").trim().toUpperCase());
-
-    const localizarColuna=(...nomes)=>
-        cab.findIndex(col=>nomes.includes(col));
-
-    const idxNome=localizarColuna("NOME COMPLETO");
-    const idxLocal=localizarColuna("LOCAL");
-    const idxEntradaHora=localizarColuna("ENTRADA HORA","HORA ENTRADA");
-    const idxEntrada=localizarColuna("ENTRADA");
-    const idxMaquinista=localizarColuna("MAQUINISTA CPTM","MAQUINISTA");
-    const idxObs=localizarColuna("OBSERVAÇÕES","OBSERVACOES");
-
-    operadores=[];
-    operadoresPostos=[];
-    operadoresMonitoria=[];
-    operadoresApoio=[];
-    operadoresIgnorados=[];
-
-    for(let i=linhaCabecalho+1;i<dados.length;i++){
-
-        const linha=dados[i];
-
-        if(!linha.length) continue;
-
-        const nomeCompleto=String(linha[idxNome]||"").trim();
-
-        if(!nomeCompleto) continue;
-
-        const local=idxLocal>=0
-            ? String(linha[idxLocal]||"").trim()
-            : "";
-
-        const entrada=idxEntradaHora>=0
-            ? formatarHora(linha[idxEntradaHora])
-            : "";
-
-        const situacao=idxEntrada>=0
-            ? String(linha[idxEntrada]||"").trim()
-            : "";
-
-        const observacoes=idxObs>=0
-            ? String(linha[idxObs]||"").trim()
-            : "";
-
-        const texto=idxMaquinista>=0
-            ? String(linha[idxMaquinista]||"").trim()
-            : "";
-
-        const localMaiusculo=local.toUpperCase();
-
-        let grupo="";
-
-        if(localMaiusculo==="SUZ") grupo="SUZ";
-        else if(localMaiusculo==="BAS") grupo="BAS";
-        else if(localMaiusculo==="EGO") grupo="EGO";
-
-        const operador={
-
-    nome: nomeCompleto,
-
-    local,
-
-    grupo,
-
-    posto: local,
-
-    hora: entrada,
-
-    entrada,
-
-    situacao,
-
-    observacoes
-
-};
-
-        if(
-
-            localMaiusculo.includes("CCM") ||
-
-            localMaiusculo.includes("AUS") ||
-
-            localMaiusculo.includes("RETORNO") ||
-
-            localMaiusculo.includes("PSO") ||
-
-            localMaiusculo.includes("FISCAL")
-
-        ){
-
-            operadoresIgnorados.push(operador);
-
-        }
-        else if(localMaiusculo.includes("APOIO")){
-
-            operadoresApoio.push(operador);
-
-            operadoresPostos.push(operador);
-
-        }
-        else{
-
-            operadoresMonitoria.push(operador);
-
-            operadoresPostos.push(operador);
-
-        }
-
-        if(!texto) continue;
-
-        if(
-
-            /^LOCOMOTIVA/i.test(texto) ||
-
-            /^EQUIPE LOCOMOTIVA/i.test(texto) ||
-
-            /^MQT/i.test(texto)
-
-        ){
-
-            continue;
-
-        }
-
-        const regexNovo=/^(.*?)(?:\s+(\d{2}:\d{2}|\d{4}))?$/;
-
-        const regexAntigo=/([A-ZÀ-Ú'. ]+?)\s+(\d{4})/gi;
-
-        if(texto.includes("/")){
-
-            let item;
-
-            while((item=regexAntigo.exec(texto))!==null){
-
-                operadores.push({
-
-                    nome:nomeCompleto,
-
-                    nomeCompleto,
-
-                    local,
-
-                    grupo,
-
-                    entrada,
-
-                    situacao,
-
-                    maquinista:item[1].trim(),
-
-                    horaMaquinista:item[2],
-
-                    observacoes
-
-                });
-
-            }
-
-        }else{
-
-            let maquinista=texto;
-
-            let hora="";
-
-            const partes=texto.match(regexNovo);
-
-            if(partes){
-
-                maquinista=partes[1].trim();
-
-                if(partes[2]){
-
-                    hora=partes[2].replace(":","");
-
-                }
-
-            }
-
-            operadores.push({
-
-                nome:nomeCompleto,
-
-                nomeCompleto,
-
-                local,
-
-                grupo,
-
-                entrada,
-
-                situacao,
-
-                maquinista,
-
-                horaMaquinista:hora,
-
-                observacoes
-
-            });
-
-        }
-
-    }
-
- if(maquinistas.length){
-
-    resultado.value =
-`MONITORIA CPTM x TRIVIA
-
-CONTROLE DE APRESENTAÇÃO
-
-Turno..................... ${turnoCA}
-
-Maquinistas CPTM.......... ${maquinistas.length}
-
-Vagas CPTM................ ${vagasCPTM.length}
-
-Ocorrências............... ${ocorrenciasPDF.length}
-
-Controle de apresentação carregado com sucesso.`;
-
-}else{
-
-    resultado.value =
-`GESTÃO DE ESCALA
-
-Turno..................... ${turnoAtual}
-
-Operadores................. ${operadoresPostos.length}
-
-Gestão de Escala carregada com sucesso.`;
-
-}
-
-    console.table(operadoresPostos);
-    console.table(operadores);
-
-document.getElementById("statusGestao").textContent =
-    `${operadoresPostos.length} operadores`;
-
-document.getElementById("statusTurno").textContent =
-    aba;
-
-console.log("Turno CA:", turnoCA);
-console.log("Aba carregada:", aba);
-}
-/*==================================================
-    COPIAR
-==================================================*/
-
-function copiarResultado(){
-
-    if(!resultado.value.trim()){
-
-        alert("Nenhum resultado.");
-
-        return;
-
-    }
-
-    navigator.clipboard.writeText(resultado.value);
-
-    alert("Resultado copiado.");
-
-}
-
-/*==================================================
-    LIMPAR
-==================================================*/
-
-function limparTudo(){
-
-    pdfInput.value = "";
-
-    excelInput.value = "";
-
-    resultado.value = "";
-
-    textoPDF = "";
-
-    maquinistas = [];
-
-    operadores = [];
-
-    resultadoFinal = [];
-    vagasCPTM = [];
-    ocorrenciasPDF = [];
-    dadosExcel = [];
-    operadoresSemMonitoria = [];
-    maquinistasSemOperador = [];
-
-}
-
-/*==================================================
-    EXTRAIR MAQUINISTAS DO PDF
-==================================================*/
-
-function extrairMaquinistas(texto){
-
-    maquinistas = [];
-    vagasCPTM = [];
-    ocorrenciasPDF = [];
-
-    texto = texto
-        .replace(/\r/g," ")
-        .replace(/\n/g," ")
-        .replace(/\s+/g," ");
-
-    const regex = /([0-9]{2}-[A-Z0-9 ]+(?:-[A-Z0-9 ]+)*)\s+([A-Z]{2}\d{3})\s+(.+?)\s+(\d{2}:\d{2})(.*?)(?=(?:[0-9]{2}-[A-Z0-9 ]+(?:-[A-Z0-9 ]+)*)\s+[A-Z]{2}\d{3}|$)/gis;
-
-    let item;
-
-    while((item = regex.exec(texto)) !== null){
-
-        const posto = item[1].trim();
-
-        const escala = item[2].trim();
-
-        const nome = item[3].trim().toUpperCase();
-
-        const entrada = item[4].replace(":","");
-
-        const observacao = item[5]
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g,"")
-            .toUpperCase()
-            .trim();
-
-        //=========================
-        // TREINAMENTO
-        //=========================
-
-        if(nome.startsWith("TREIN.")){
-
-            continue;
-
-        }
-
-        //=========================
-        // VAGA CPTM
-        //=========================
-
-        if(/^(\d{2}:\d{2}|\d{4})$/.test(nome)){
-
-            vagasCPTM.push({
-
-                posto,
-
-                escala,
-
-                hora:entrada
-
-            });
-
-            continue;
-
-        }
-
-        //=========================
-        // OCORRÊNCIAS
-        //=========================
-
-        if(
-
-            observacao.includes("AUSENCIA") ||
-
-            observacao.includes("FISCAL") ||
-
-            observacao.includes("CCM") ||
-
-            observacao.includes("FOLGA") ||
-
-            observacao.includes("APOIO")
-
-        ){
-
-            ocorrenciasPDF.push({
-
-                posto,
-
-                escala,
-
-                nome,
-
-                entrada,
-
-                observacao
-
-            });
-
-            continue;
-
-        }
-
-        //=========================
-        // MAQUINISTA
-        //=========================
-
-        maquinistas.push({
-
-            posto,
-
-            escala,
-
-            nome,
-
-            entrada
-
-        });
-
-    }
-
-    console.table(maquinistas);
-    console.table(vagasCPTM);
-    console.table(ocorrenciasPDF);
-
-    console.log("Maquinistas:", maquinistas.length);
-    console.log("Vagas:", vagasCPTM.length);
-    console.log("Ocorrências:", ocorrenciasPDF.length);
-
-    // ================================================
-    // CONTROLE DE APRESENTAÇÃO
-    // ================================================
-    // O Controle de Apresentação corresponde somente
-    // aos maquinistas efetivamente apresentados no PDF.
-    // Vagas e ocorrências não entram nesse total.
-    const campoCA = document.getElementById("controleApresentacao");
-
-    if (campoCA) {
-        campoCA.value = maquinistas.length;
-        calcularTotalGestao();
-    }
-
-    const relatorioAtual = JSON.parse(localStorage.getItem("relatorio") || "null");
-
-    if (relatorioAtual) {
-        relatorioAtual.checklist = relatorioAtual.checklist || {};
-        relatorioAtual.checklist.controleApresentacao = maquinistas.length;
-        relatorioAtual.checklist.totalGestao =
-            maquinistas.length
-            - (parseInt(document.getElementById("ausencias")?.value, 10) || 0)
-            - (parseInt(document.getElementById("viras")?.value, 10) || 0)
-            - (parseInt(document.getElementById("postoEscala")?.value, 10) || 0)
-            - (parseInt(document.getElementById("outros")?.value, 10) || 0);
-        localStorage.setItem("relatorio", JSON.stringify(relatorioAtual));
-    }
-
-}
-/*==================================================
-    MOSTRAR LISTA DO PDF
-==================================================*/
-function mostrarListaPDF(){
-
-    resultado.value =
-`MONITORIA CPTM x TRIVIA
-
-CONTROLE DE APRESENTAÇÃO
-
-Turno..................... ${turnoCA}
-
-Maquinistas CPTM.......... ${maquinistas.length}
-
-Vagas CPTM................ ${vagasCPTM.length}
-
-Ocorrências............... ${ocorrenciasPDF.length}
-
-========================================
-MAQUINISTAS CPTM
-========================================
-
-`;
-
-    //========================================
-    // MAQUINISTAS
-    //========================================
-
-    maquinistas.forEach(m=>{
-
-        resultado.value +=
-`${m.posto}  ${m.escala}  ${m.nome}  ${m.entrada}
-`;
-
-    });
-
-    //========================================
-    // VAGAS
-    //========================================
-
-    resultado.value +=
-`
-========================================
-VAGAS CPTM
-========================================
-
-`;
-
-    vagasCPTM.forEach(v=>{
-
-        resultado.value +=
-`${v.posto}  ${v.escala}  ${v.hora}
-`;
-
-    });
-
-    //========================================
-    // OCORRÊNCIAS
-    //========================================
-
-    resultado.value +=
-`
-========================================
-OCORRÊNCIAS PDF
-========================================
-
-`;
-
-    if(ocorrenciasPDF.length){
-
-        ocorrenciasPDF.forEach(o=>{
-
-            resultado.value +=
-`${o.posto}  ${o.escala}  ${o.nome}  ${o.entrada}  ${o.observacao}
-`;
-
-        });
-
-    }else{
-
-        resultado.value +=
-"Nenhuma ocorrência encontrada.\n";
-
-    }
-
-}/*==================================================
-    NORMALIZAR NOME
-==================================================*/
-
-function normalizarNome(nome){
-
-    return String(nome)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toUpperCase();
-
-}
-
-/*==================================================
-    BUSCAR NOME DE GUERRA CPTM
-==================================================*/
-function buscarNomeGuerraCPTM(nome){
-
-    const procurado = normalizarNome(nome);
-
-    for(const operador of bancoCPTM){
-
-        if(normalizarNome(operador.nome) === procurado){
-
-            return operador.guerra;
-
-        }
-
-    }
-
-    // Se não encontrou, retorna o nome original do PDF
-    return nome;
-
-}
-/*==================================================
-    BUSCAR NOME DE GUERRA TRIVIA
-==================================================*/
-
-function buscarNomeGuerraTrivia(nome){
-
-    const procurado = normalizarNome(nome);
-
-    for(const operador of bancoTrivia){
-
-        if(normalizarNome(operador.nome) === procurado){
-
-            return operador.guerra;
-
-        }
-
-    }
-
-    // Se não encontrar, retorna o nome da Gestão
-    return nome;
-
-}
-
-/*==================================================
-    GERAR POSTOS
-==================================================*/
-
-function gerarPostos(){
-
-    if(!operadoresPostos.length){
-        alert("Carregue a Gestão de Escala.");
-        return;
-    }
-
-    const grupos = {};
-
-    operadoresPostos.forEach(op=>{
-
-        if(!grupos[op.local]){
-            grupos[op.local] = [];
-        }
-
-        grupos[op.local].push(op);
-
-    });
-
-    resultado.value = "";
-
-    Object.keys(grupos)
-        .sort()
-        .forEach(local=>{
-
-            resultado.value += local + "\n";
-
-            grupos[local]
-                .sort((a,b)=>a.hora.localeCompare(b.hora))
-                .forEach(op=>{
-
-                    resultado.value +=
-`${buscarNomeGuerraTrivia(op.nome)} ${op.hora}\n`;
-
-                });
-
-            resultado.value += "\n";
-
-        });
-
-}
-
-
-function formatarHora(valor){
-
-    if(valor == null || valor === "")
-        return "";
-
-    // Hora vinda do Excel (0.25, 0.5...)
-    if(typeof valor === "number"){
-
-        const total = Math.round(valor * 86400);
-
-        const h = Math.floor(total / 3600);
-        const m = Math.floor((total % 3600) / 60);
-
-        return String(h).padStart(2,"0") +
-               String(m).padStart(2,"0");
-    }
-
-    // Date do JavaScript
-    if(valor instanceof Date){
-
-        return String(valor.getHours()).padStart(2,"0") +
-               String(valor.getMinutes()).padStart(2,"0");
-    }
-
-    // Objeto Time lido pelo SheetJS
-    if(typeof valor === "object"){
-
-        if("h" in valor && "m" in valor){
-
-            return String(valor.h).padStart(2,"0") +
-                   String(valor.m).padStart(2,"0");
-        }
-
-    }
-
-    const texto = String(valor).trim();
-
-    const hhmm = texto.match(/^(\d{1,2}):(\d{2})/);
-
-    if(hhmm){
-
-        return hhmm[1].padStart(2,"0") + hhmm[2];
-    }
-
-    return texto.replace(":","");
-}
-
-/*==================================================
-    GERAR RENDIÇÕES
-==================================================*/
-
-
-function gerarRendicoes(){
-
-    if(!operadoresPostos.length){
-
-        alert("Carregue a Gestão de Escala.");
-
-        return;
-
-    }
-
-    // Agrupa operadores por LOCAL
-    const postos = {};
-
-    operadoresPostos.forEach(op=>{
-
-        const local = String(op.local)
-            .trim()
-            .toUpperCase();
-
-        if(!local) return;
-
-        if(!postos[local]){
-
-            postos[local] = [];
-
-        }
-
-        postos[local].push(op);
-
-    });
-
-    resultado.value = "";
-
-    // Processa cada posto
-    Object.keys(postos)
-        .sort()
-        .forEach(local=>{
-
-            const lista = postos[local]
-                .sort((a,b)=>a.hora.localeCompare(b.hora));
-
-            // Agrupa por horário
-            const horarios = {};
-
-            lista.forEach(op=>{
-
-                if(!horarios[op.hora]){
-
-                    horarios[op.hora] = [];
-
-                }
-
-                horarios[op.hora].push(op);
-
-            });
-
-            const listaHorarios = Object.keys(horarios).sort();
-
-            let totalEquipes;
-
-switch(local){
-
-    case "SUZ":
-        totalEquipes = 5;
-        break;
-
-    case "BAS":
-        totalEquipes = 3;
-        break;
-
-    default:
-        totalEquipes = Math.max(1, Math.ceil(lista.length / 10));
-
-}
-
-//=====================================
-// DISTRIBUIÇÃO POR HORÁRIO
-//=====================================
-
-const equipes = Array.from(
-    { length: totalEquipes },
-    () => []
-);
-
-let equipeAtual = 0;
-
-for(const hora of listaHorarios){
-
-    const operadoresHora = [...horarios[hora]];
-
-    while(operadoresHora.length){
-
-        equipes[equipeAtual].push(
-            operadoresHora.shift()
-        );
-
-        equipeAtual++;
-
-        if(equipeAtual >= totalEquipes){
-
-            equipeAtual = 0;
-
-        }
-
-    }
-
-}
-            // Escreve no Resultado
-
-            equipes.forEach((equipe,index)=>{
-
-                resultado.value +=
-`${local}-${String(index+1).padStart(2,"0")}
-`;
-
-                equipe.forEach(op=>{
-
-                    resultado.value +=
-`${buscarNomeGuerraTrivia(op.nome)} ${op.hora}
-`;
-
-                });
-
-                resultado.value += "\n";
-
-            });
-
-        });
-
-
-
-}
-function exportarRendicoesExcel(postos){
-
-    const wb = XLSX.utils.book_new();
-
-    Object.keys(postos)
-        .sort()
-        .forEach(local=>{
-
-            const lista = postos[local]
-                .sort((a,b)=>a.hora.localeCompare(b.hora));
-
-            // Agrupa por horário
-            const horarios = {};
-
-            lista.forEach(op=>{
-
-                if(!horarios[op.hora])
-                    horarios[op.hora]=[];
-
-                horarios[op.hora].push(op);
-
-            });
-
-            const listaHorarios = Object.keys(horarios).sort();
-
-            const totalEquipes = Math.ceil(lista.length/10);
-
-            const equipes=[];
-
-            for(let i=0;i<totalEquipes;i++)
-                equipes.push([]);
-
-            let equipeAtual=0;
-
-            while(true){
-
-                let adicionou=false;
-
-                for(const hora of listaHorarios){
-
-                    if(horarios[hora].length){
-
-                        equipes[equipeAtual].push(
-                            horarios[hora].shift()
-                        );
-
-                        equipeAtual++;
-
-                        if(equipeAtual>=equipes.length)
-                            equipeAtual=0;
-
-                        adicionou=true;
-
-                    }
-
-                }
-
-                if(!adicionou)
-                    break;
-
-            }
-
-            const dados=[];
-
-            equipes.forEach((equipe,index)=>{
-
-                dados.push([`${local}-${String(index+1).padStart(2,"0")}`]);
-
-                equipe.forEach(op=>{
-
-                    dados.push([
-                        buscarNomeGuerraTrivia(op.nome),
-                        op.hora
-                    ]);
-
-                });
-
-                dados.push([]);
-
-            });
-
-            const ws = XLSX.utils.aoa_to_sheet(dados);
-
-            ws["!cols"]=[
-                {wch:35},
-                {wch:10}
-            ];
-
-            XLSX.utils.book_append_sheet(
-                wb,
-                ws,
-                local.substring(0,31)
-            );
-
-        });
-
-//========================
-// Nome do arquivo
-//========================
-
-let nomeArquivo = "Rendição";
-
-switch(turnoAtual){
-
-    case "MANHÃ":
-    case "MANHA":
-        nomeArquivo = "Rendição Manhã";
-        break;
-
-    case "TARDE":
-        nomeArquivo = "Rendição Tarde";
-        break;
-
-    case "NOITE":
-        nomeArquivo = "Rendição Noite";
-        break;
-
-    default:
-        nomeArquivo = "Rendição";
-
-}
-
-XLSX.writeFile(
-    wb,
-    `${nomeArquivo}.xlsx`
-);
-
-}
-
-
-/*==================================================
-    GERAR MONITORIA
-==================================================*/
-
-function gerarMonitoria(){
-
-    if(!maquinistas.length){
-
-        alert("Carregue o PDF.");
-
-        return;
-
-    }
-
-    if(operadoresPostos.length===0){
-
-        alert("Carregue a Gestão de Escala.");
-
-        return;
-
-    }
-
-    const listaOperadores = gerarListaOperadores();
-
-    if(listaOperadores.length===0){
-
-        alert("Nenhum operador disponível.");
-
-        return;
-
-    }
-
-    operadoresSemMonitoria = [];
-
-    maquinistasSemOperador = [];
-
-    resultado.value = "";
-
-    dadosExcel = [];
-
-    let listaSimples = "";
-
-    let relatorioPostos = "";
-
-    let monitorados = 0;
-
-    let postoAtual = "";
-
-    maquinistas.sort((a,b)=>{
-
-        if(a.posto!==b.posto){
-
-            return a.posto.localeCompare(b.posto);
-
-        }
-
-        if(a.escala!==b.escala){
-
-            return a.escala.localeCompare(b.escala);
-
-        }
-
-        return converterHora(a.entrada)-converterHora(b.entrada);
-
-    });
-
-    maquinistas.forEach(m=>{
-
-        if(m.posto!==postoAtual){
-
-            postoAtual = m.posto;
-
-            relatorioPostos +=
-`
-==================================================
-POSTO ${postoAtual}
-==================================================
-
-`;
-
-        }
-
-        const operador = localizarOperador(
-
-            m,
-
-            listaOperadores
-
-        );
-if(operador){
-
-    monitorados++;
-
-    dadosExcel.push({
-
-        tipo:"MONITORIA",
-
-        posto:m.posto,
-
-        escala:m.escala,
-
-        maquinista:m.nome,
-
-        hora:m.entrada,
-
-        operador:operador.nomeCompleto,
-
-        nomeCompletoOperador:operador.nomeCompleto,
-
-        entradaOperador:operador.hora,
-
-        local:operador.local,
-
-        status:"MONITORADO",
-
-        observacao:"",
-
-        monitoria:`${m.nome} ${m.entrada} / ${operador.operador}`
-
-    });
-
-    listaSimples +=
-`${m.nome} ${m.entrada} / ${operador.operador}
-`;
-
-            relatorioPostos +=
-`Escala.....: ${m.escala}
-Maquinista.: ${m.nome} ${m.entrada}
-Operador...: ${operador.operador}
-Grupo......: ${operador.grupo}
-Local......: ${operador.local}
-Monitoria..: ${m.nome} ${m.entrada} / ${operador.operador}
-
---------------------------------------------------
-
-`;
-
-        }else{
-
-            maquinistasSemOperador.push({
-
-                posto:m.posto,
-
-                escala:m.escala,
-
-                nome:m.nome,
-
-                hora:m.entrada
-
-            });
-
-            dadosExcel.push({
-
-                posto:m.posto,
-
-                escala:m.escala,
-
-                maquinista:m.nome,
-
-                hora:m.entrada,
-
-                operador:"",
-
-                local:"",
-
-                status:"SEM OPERADOR",
-
-                monitoria:"",
-                observacao: ""
-
-            });
-
-            relatorioPostos +=
-`Escala.....: ${m.escala}
-Maquinista.: ${m.nome} ${m.entrada}
-Operador...: SEM OPERADOR TRIVIA
-
---------------------------------------------------
-
-`;
-
-        }
-
-    });
-
-    operadoresSemMonitoria =
-        listaOperadores.filter(op=>!op.utilizado);
-
-    document.getElementById("totalTrivia").textContent =
-        listaOperadores.length;
-
-    document.getElementById("totalCPTM").textContent =
-        maquinistas.length;
-
-    document.getElementById("totalMonitorias").textContent =
-        monitorados;
-
-    document.getElementById("semMonitoria").textContent =
-        operadoresSemMonitoria.length;
-
-    document.getElementById("semOperador").textContent =
-        maquinistasSemOperador.length;
-            //==================================================
-    // RESUMO
-    //==================================================
-
-    resultado.value =
-`
-==================================================
-RESUMO
-==================================================
-
-Operadores TRIVIA................. ${listaOperadores.length}
-
-Maquinistas CPTM.................. ${maquinistas.length}
-
-Monitorias CPTM x TRIVIA.......... ${monitorados}
-
-Operadores TRIVIA sem Monitoria... ${operadoresSemMonitoria.length}
-
-Maquinistas CPTM sem Operador..... ${maquinistasSemOperador.length}
-`;
-
-    //==================================================
-    // OPERADORES SEM MONITORIA
-    //==================================================
-
-    if(operadoresSemMonitoria.length){
-
-        resultado.value +=
-`
-==================================================
-OPERADORES TRIVIA SEM MONITORIA CPTM
-==================================================
-
-`;
-
-        operadoresSemMonitoria
-            .sort((a,b)=>converterHora(a.hora)-converterHora(b.hora))
-            .forEach(op=>{
-
-                resultado.value +=
-`${op.operador} ${op.hora} ${op.local}
-`;
-
-            });
-
-    }
-
-    //==================================================
-    // MAQUINISTAS SEM OPERADOR
-    //==================================================
-
-    if(maquinistasSemOperador.length){
-
-        resultado.value +=
-`
-
-==================================================
-MAQUINISTAS CPTM SEM OPERADOR
-==================================================
-
-`;
-
-        maquinistasSemOperador.forEach(m=>{
-
-            resultado.value +=
-`${m.posto} ${m.escala} ${m.nome} ${m.hora}
-`;
-
-        });
-
-    }
-//==============================================
-// OCORRÊNCIAS DO PDF
-//==============================================
-
-if(ocorrenciasPDF.length){
-
-    resultado.value +=
-`
-==================================================
-OCORRÊNCIAS DO PDF
-==================================================
-
-`;
-
-    ocorrenciasPDF.forEach(o=>{
-
-        resultado.value +=
-`${o.posto}
-Escala......: ${o.escala}
-Nome........: ${o.nome}
-Entrada.....: ${o.entrada}
-Ocorrência..: ${o.observacao}
-
---------------------------------------------------
-
-`;
-
-        dadosExcel.push({
-
-            posto: o.posto,
-
-            escala: o.escala,
-
-            maquinista: o.nome,
-
-            hora: o.entrada,
-
-            operador: "",
-
-            local: "",
-
-            status: "OCORRÊNCIA PDF",
-
-            monitoria: "",
-
-            observacao: o.observacao
-
-        });
-
-    });
-
-}
-    //==================================================
-    // VAGAS CPTM
-    //==================================================
-
-    if(vagasCPTM.length){
-
-        resultado.value +=
-`
-==================================================
-VAGAS CPTM
-==================================================
-
-`;
-
-        vagasCPTM
-            .sort((a,b)=>converterHora(a.hora)-converterHora(b.hora))
-            .forEach(v=>{
-
-                resultado.value +=
-`${v.posto} ${v.escala} ${v.hora}
-`;
-
-                dadosExcel.push({
-
-                    posto:v.posto,
-
-                    escala:v.escala,
-
-                    maquinista:"",
-
-                    hora:v.hora,
-
-                    operador:"",
-
-                    local:"",
-
-                    status:"VAGA CPTM",
-
-                    monitoria:"",
-                    observacao: ""
-
-                });
-
-            });
-
-    }
-
-    //==================================================
-    // LISTA SIMPLES
-    //==================================================
-
-    resultado.value +=
-`
-==================================================
-LISTA SIMPLES PARA ESCALA
-MONITORIA CPTM x TRIVIA
-==================================================
-
-`;
-
-    resultado.value += listaSimples;
-
-        //==================================================
-    // RELATÓRIO DETALHADO POR POSTO
-    //==================================================
-
-    resultado.value +=
-`
-==================================================
-RELATÓRIO DETALHADO POR POSTO
-==================================================
-
-`;
-
-    resultado.value += relatorioPostos;
-
-    console.table(listaOperadores);
-
-}
-
-
-/*==================================================
-    GERAR LISTA OPERADORES
-==================================================*/
-
-function gerarListaOperadores(){
-
-    const lista = [];
-
-    const origem = [
-
-        ...operadoresMonitoria,
-
-        ...operadoresApoio
-
-    ];
-
-    origem.forEach(op=>{
-
-        if(!op.hora) return;
-
-        const local = op.local.toUpperCase();
-
-        // Ignorar operadores que nunca entram na monitoria
-        if(
-
-            local.includes("CCM") ||
-
-            local.includes("AUS") ||
-
-            local.includes("RETORNO") ||
-
-            local.includes("PSO") ||
-
-            local.includes("FISCAL")
-
-        ){
-
-            return;
-
-        }
-
-lista.push({
-
-    operador: buscarNomeGuerraTrivia(op.nome),
-
-    nomeCompleto: op.nome,
-
-    local: op.local,
-
-    posto: op.posto,
-
-    grupo: op.grupo,
-
-    hora: String(op.hora)
-        .replace(":","")
-        .padStart(4,"0"),
-
-    utilizado: false
-
-});
-
-    });
-
-    lista.sort((a,b)=>a.hora.localeCompare(b.hora));
-console.table(
-
-    lista.map(op=>({
-
-        operador:op.operador,
-
-        grupo:op.grupo,
-
-        local:op.local,
-
-        posto:op.posto
-
-    }))
-
-);
-    return lista;
-
-}
-
-const CORRELACAO_POSTOS = {
-
-    "BRÁS":[
-
-        "06-BAS-02",
-        "07-BAS-04",
-        "09-BAS-12",
-        "10-BAS-06 APOIO",
-
-        // EGO passa a ser atendido por BRÁS
-        "20-LINHA 13 EGO-03",
-        "16-LINHA 12 EGO-02",
-        "17-LINHA 12 EGO-04"
-
-    ],
-
-    "SUZANO":[
-
-        "SUZ-01",
-        "SUZ-02",
-        "SUZ-03",
-        "SUZ-04",
-        "SUZ-05",
-        "SUZ-06 APOIO",
-        "SUZ-11"
-
-    ]
-
-};
-function localizarOperador(maquinista, lista){
-
-    const posto = maquinista.posto.toUpperCase().trim();
-
-    //====================================
-    // POSTOS SEM MONITORIA
-    //====================================
-
-    if(
-
-        posto.includes("10-BAS-06") ||
-
-        posto.includes("SUZ-06")
-
-    ){
-
-        return null;
-
-    }
-
-    //====================================
-    // MAQUINISTAS DA 00:10
-    //====================================
-
-    if(converterHora(maquinista.entrada) === converterHora("0010")){
-
-        return null;
-
-    }
-
-    const grupo = obterGrupoCPTM(posto);
-
-    if(!grupo){
-
-        return null;
-
-    }
-
-    const horaBase = converterHora(maquinista.entrada);
-
-    const candidatos = lista.filter(op=>{
-
-        if(op.utilizado) return false;
-
-        if(op.grupo !== grupo) return false;
-
-        //====================================
-        // EGO SOMENTE PARA 20-LINHA 13
-        //====================================
-
-        if(
-
-            op.grupo === "EGO" &&
-
-            !posto.includes("20-LINHA 13")
-
-        ){
-
-            return false;
-
-        }
-
-        const horaOperador = converterHora(op.hora);
-
-        //====================================
-        // OPERADOR NÃO PODE ENTRAR
-        // DEPOIS DO MAQUINISTA
-        //====================================
-
-        return horaOperador <= horaBase;
-
-    });
-
-    if(!candidatos.length){
-
-        return null;
-
-    }
-
-    candidatos.sort((a,b)=>{
-
-        const horaA = converterHora(a.hora);
-
-        const horaB = converterHora(b.hora);
-
-        //====================================
-        // QUANTO MAIS PRÓXIMO DO HORÁRIO
-        // DO MAQUINISTA, MELHOR
-        //====================================
-
-        const diffA = horaBase - horaA;
-
-        const diffB = horaBase - horaB;
-
-        if(diffA !== diffB){
-
-            return diffA - diffB;
-
-        }
-
-        //====================================
-        // DESEMPATE
-        //====================================
-
-        return horaA - horaB;
-
-    });
-
-    const operador = candidatos[0];
-
-    operador.utilizado = true;
-
-    return operador;
-
-}
-
-function converterHora(hora){
-
-    hora = String(hora)
-        .replace(":","")
-        .trim();
-
-    if(hora.length===3){
-
-        hora="0"+hora;
-
-    }
-
-    const h = parseInt(hora.substring(0,2));
-
-    const m = parseInt(hora.substring(2,4));
-
-    return h*60+m;
-
-}
-function obterGrupoCPTM(posto){
-
-    posto = posto
-        .toUpperCase()
-        .replace(/\s+/g," ")
-        .replace(/￾/g,"-")
-        .trim();
-
-    console.log("POSTO PDF:", posto);
-
-    //==========================
-    // SUZ
-    //==========================
-
-    if(posto.includes("SUZ")){
-
-        return "SUZ";
-
-    }
-
-    //==========================
-    // BAS
-    //==========================
-
-    if(posto.includes("BAS")){
-
-        return "BAS";
-
-    }
-
-    //==========================
-    // EGO
-    //==========================
-
-    if(
-
-        posto.includes("EGO-02") ||
-
-        posto.includes("EGO-03") ||
-
-        posto.includes("EGO-04") ||
-
-        posto.includes("ENGENHEIRO GOULART") ||
-
-        posto.includes("LINHA 12") ||
-
-        posto.includes("LINHA 13")
-
-    ){
-
-        return "EGO";
-
-    }
-
-    return null;
-
-}
-
-function exportarExcel(){
-
-    if(!dadosExcel.length){
-
-        alert("Gere a monitoria primeiro.");
-
-        return;
-
-    }
-
-    const monitorados =
-        dadosExcel.filter(x=>x.status==="MONITORADO");
-
-    const semOperador =
-        dadosExcel.filter(x=>x.status==="SEM OPERADOR");
-
-    const vagas =
-        dadosExcel.filter(x=>x.status==="VAGA CPTM");
-
-    const linhas = [];
-
-    linhas.push([
-
-        "MONITORIA / PENDÊNCIAS CPTM","","","","","","","","","",
-
-        "",
-
-        "OPERADORES SEM MAQUINISTA","","",""
-
-    ]);
-
-    linhas.push([
-
-        "Tipo",
-        "Posto",
-        "Escala",
-        "Maquinista",
-        "Hora",
-        "Operador",
-        "Entrada",
-        "Local",
-        "Status",
-        "Observação",
-
-        "",
-
-        "Operador",
-        "Entrada",
-        "Local",
-        "Status"
-
-    ]);
-
-    const blocoEsquerdo = [];
-
-    //==================================================
-    // MONITORADOS
-    //==================================================
-
-    monitorados.forEach(item=>{
-
-        blocoEsquerdo.push({
-
-            tipo:"MONITORIA",
-
-            posto:item.posto,
-
-            escala:item.escala,
-
-            maquinista:item.maquinista,
-
-            hora:item.hora,
-
-            operador:item.nomeCompletoOperador || item.operador,
-
-            entradaOperador:item.entradaOperador || "",
-
-            local:item.local,
-
-            status:item.status,
-
-            observacao:""
-
-        });
-
-    });
-
-    //==================================================
-    // OCORRÊNCIAS PDF
-    //==================================================
-
-    ocorrenciasPDF.forEach(item=>{
-
-        blocoEsquerdo.push({
-
-            tipo:"OCORRÊNCIA PDF",
-
-            posto:item.posto,
-
-            escala:item.escala,
-
-            maquinista:item.nome,
-
-            hora:item.entrada,
-
-            operador:"",
-
-            entradaOperador:"",
-
-            local:"",
-
-            status:"OCORRÊNCIA",
-
-            observacao:item.observacao
-
-        });
-
-    });
-
-    //==================================================
-    // SEM OPERADOR
-    //==================================================
-
-    semOperador.forEach(item=>{
-
-        blocoEsquerdo.push({
-
-            tipo:"SEM OPERADOR",
-
-            posto:item.posto,
-
-            escala:item.escala,
-
-            maquinista:item.maquinista,
-
-            hora:item.hora,
-
-            operador:"",
-
-            entradaOperador:"",
-
-            local:"",
-
-            status:item.status,
-
-            observacao:""
-
-        });
-
-    });
-
-    
-
-    //==================================================
-    // VAGAS CPTM
-    //==================================================
-
-    vagas.forEach(item=>{
-
-        blocoEsquerdo.push({
-
-            tipo:"VAGA CPTM",
-
-            posto:item.posto,
-
-            escala:item.escala,
-
-            maquinista:"",
-
-            hora:item.hora,
-
-            operador:"",
-
-            entradaOperador:"",
-
-            local:"",
-
-            status:item.status,
-
-            observacao:""
-
-        });
-
-    });
-
-    const total = Math.max(
-
-        blocoEsquerdo.length,
-
-        operadoresSemMonitoria.length
-
-    );
-
-    for(let i=0;i<total;i++){
-
-        const e = blocoEsquerdo[i] || {};
-
-        const o = operadoresSemMonitoria[i] || {};
-
-        linhas.push([
-
-            e.tipo || "",
-            e.posto || "",
-            e.escala || "",
-            e.maquinista || "",
-            e.hora || "",
-            e.operador || "",
-            e.entradaOperador || "",
-            e.local || "",
-            e.status || "",
-            e.observacao || "",
-
-            "",
-
-            o.operador || "",
-            o.hora || "",
-            o.local || "",
-            o.operador ? "SEM MAQUINISTA" : ""
-
-        ]);
-
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(linhas);
-
-    ws["!cols"]=[
-
-        {wch:18}, // Tipo
-        {wch:18}, // Posto
-        {wch:10}, // Escala
-        {wch:35}, // Maquinista
-        {wch:8},  // Hora
-        {wch:35}, // Operador
-        {wch:10}, // Entrada
-        {wch:12}, // Local
-        {wch:18}, // Status
-        {wch:40}, // Observação
-
-        {wch:3},
-
-        {wch:25}, // Operador
-        {wch:10}, // Entrada
-        {wch:12}, // Local
-        {wch:18}  // Status
-
-    ];
-
-    const wb = XLSX.utils.book_new();
-
-    XLSX.utils.book_append_sheet(
-
-        wb,
-
-        ws,
-
-        "Monitoria"
-
-    );
-//==================================================
-// ABA LISTA SIMPLES
-//==================================================
-
-const listaSimples = [];
-
-listaSimples.push([
-
-    "MAQUINISTA",
-
-    "OPERADOR",
-
-    "MONITORIA CPTM x TRIVIA",
-
-    "",
-
-    "MAQUINISTA CPTM SEM MONITORIA"
-
-]);
-
-listaSimples.push([
-
-    "Nome Completo + Hora",
-
-    "Nome Completo",
-
-    "Lista Simples",
-
-    "",
-
-    "Nome Completo + Hora"
-
-]);
-
-const monitoradosLista = [...monitorados].sort((a,b)=>{
-
-    if((a.entradaOperador || "") !== (b.entradaOperador || "")){
-        return (a.entradaOperador || "").localeCompare(b.entradaOperador || "");
-    }
-
-    return (a.nomeCompletoOperador || "")
-        .localeCompare(b.nomeCompletoOperador || "");
-
-});
-
-const totalLista = Math.max(
-    monitoradosLista.length,
-    maquinistasSemOperador.length
-);
-
-for(let i=0;i<totalLista;i++){
-
-    const item = monitoradosLista[i] || {};
-
-    const sem = maquinistasSemOperador[i] || {};
-
-    let nomeGuerraMaquinista = "";
-
-    let nomeGuerraOperador = "";
-
-    if(item.maquinista){
-
-        nomeGuerraMaquinista =
-            buscarNomeGuerraCPTM(item.maquinista);
-
-        nomeGuerraOperador =
-            buscarNomeGuerraTrivia(
-                item.nomeCompletoOperador || item.operador
-            );
-
-    }
-
-listaSimples.push([
-
-    item.maquinista
-        ? `${item.maquinista} ${item.hora}`
-        : "",
-
-    item.nomeCompletoOperador || item.operador || "",
-
-    item.maquinista
-        ? `${nomeGuerraMaquinista} ${item.hora} / ${nomeGuerraOperador}`
-        : "",
-
-    "",
-
-    sem.nome
-        ? `${sem.nome} ${sem.hora}`
-        : ""
-
-]);
-}
-
-const wsLista = XLSX.utils.aoa_to_sheet(listaSimples);
-
-wsLista["!cols"] = [
-
-    {wch:40},
-
-    {wch:35},
-
-    {wch:45},
-
-    {wch:3},
-
-    {wch:40}
-
-];
-
-XLSX.utils.book_append_sheet(
-
-    wb,
-
-    wsLista,
-
-    "LISTA SIMPLES"
-
-);
-
-    XLSX.writeFile(
-
-        wb,
-
-        `Monitoria_${turnoAtual}.xlsx`
-
-    );
-
-}
-

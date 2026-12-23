@@ -56,7 +56,13 @@ alert("Matrícula não cadastrada.");
 return;
 }
 
-localStorage.setItem("usuario",JSON.stringify(usuario));
+// A matrícula é usada somente para autenticação nesta tela.
+localStorage.setItem("usuario",JSON.stringify({
+    nome: usuario.nome,
+    nomeGuerra: usuario.nomeGuerra || usuario.nome,
+    nomeCompleto: usuario.nomeCompleto,
+    linha: usuario.linha
+}));
 location.href="index.html";
 }
 

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<body>
+<body?
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logística da Tração</title>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 </head>
@@ -69,8 +69,7 @@
         <div class="d-flex align-items-center">
 
             <span class="text-white me-3">
-                <span id="lblNome"></span> |
-                <span id="lblMatricula"></span>
+                <span id="lblNome"></span>
             </span>
 
             <button
@@ -114,27 +113,6 @@
                     Relevantes
                 </button>
 
-                <button id="menuLocomotivas"
-                        class="list-group-item list-group-item-action"
-                        onclick="mostrarTela('locomotivas')">
-                    <i class="bi bi-train-freight-front me-2"></i>
-                    Locomotivas
-                </button>
-
-                <button id="menuQuilometragem"
-                     class="list-group-item list-group-item-action"
-                     onclick="mostrarTela('quilometragem')">
-                    <i class="bi bi-speedometer2 me-2"></i>
-                     Quilometragem da Frota
-                </button>
-
-                <button id="menuMonitoria"
-                     class="list-group-item list-group-item-action"
-                     onclick="mostrarTela('monitoria')">
-                    <i class="bi bi-diagram-3 me-2"></i>
-                     Monitoria CPTM x TRIVIA
-                </button>
-
             </div>
 
             <div class="d-grid mt-3">
@@ -146,9 +124,7 @@
                 </button>
 
             </div>
-                <footer id="rodape">
-                    Desenvolvido por <strong>Roger Silva</strong>
-                </footer>
+
         </div>
 
         <div class="col-md-9 col-lg-10">
@@ -165,14 +141,28 @@
 
                         <div class="row">
 
-                            <div class="col-md-8 mb-3">
-                                <label class="form-label">Nome</label>
+                            <div class="col-12 mb-3">
+                                <label class="form-label" for="txtNome">Escalante Principal</label>
                                 <input type="text" id="txtNome" class="form-control" readonly>
                             </div>
 
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">Matrícula</label>
-                                <input type="text" id="txtMatricula" class="form-control" readonly>
+                            <div class="col-12 mb-3">
+                                <label class="form-label" for="buscaApoios">Escalante Apoio / Treinando</label>
+                                <div id="listaApoiosSelecionados" class="mb-2" aria-live="polite" hidden></div>
+                                <div class="position-relative">
+                                    <input type="search" id="buscaApoios" class="form-control"
+                                           placeholder="Digite o nome de guerra" autocomplete="off" disabled
+                                           role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                           aria-controls="resultadosApoios" aria-describedby="statusApoios">
+                                    <div id="resultadosApoios" role="listbox"
+                                         class="list-group position-absolute start-0 end-0 shadow"
+                                         style="z-index:1050;max-height:240px;overflow-y:auto;" hidden></div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between gap-2 mt-1">
+                                    <small id="statusApoios" class="form-text" role="status">Carregando cadastro...</small>
+                                    <button type="button" id="btnRecarregarOperadores" class="btn btn-link btn-sm p-0" hidden onclick="carregarCadastroOperadores()">Tentar novamente</button>
+                                    <small id="contagemApoios" class="text-muted">0 de 2</small>
+                                </div>
                             </div>
 
                             <div class="col-md-4 mb-3">
@@ -214,118 +204,103 @@
             </div>
 
 <div id="checklist" style="display:none;">
-
+    <style>
+        #checklist .go-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
+        #checklist .go-table th, #checklist .go-table td { border-bottom: 1px solid #d9e2ec; vertical-align: middle; padding: .35rem .7rem; }
+        #checklist .go-table th { font-weight: 500; }
+        #checklist .go-table td:first-child { width: 104px; min-width: 104px; text-align: center; }
+        #checklist .go-table thead th { background: #163b63; color: #fff; padding: .55rem .7rem; font-weight: 600; }
+        #checklist .go-table thead th:first-child { text-align: center; }
+        #checklist .go-section th { padding: .52rem .7rem .4rem; background: #edf3fa; color: #194777; font-weight: 700; border-top: 2px solid #c9d8e8; }
+        #checklist .go-entry th, #checklist .go-deduction th { background: #f5faff; }
+        #checklist .go-base th { background: #fff3cb; font-weight: 600; }
+        #checklist .go-base .go-label { font-weight: 600; }
+        #checklist .go-risk th { background: #fff0f0; color: #9f252d; }
+        #checklist .go-total td, #checklist .go-total th { background: #e0f3e5; color: #176336; border-bottom-color: #badfc6; }
+        #checklist .go-total th { font-weight: 700; }
+        #checklist output.go-total { display: block; width: 100%; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        #checklist output.go-negative { color: #b42335; }
+        #checklist .go-number { text-align: center; width: 100%; min-height: 30px; font-variant-numeric: tabular-nums; padding: .15rem .25rem; }
+        #checklist .go-number:focus, #checklist .go-detail:focus { border-color: #86b7fe; box-shadow: 0 0 0 .15rem rgba(13,110,253,.18); }
+        #checklist .go-label { display: inline-block; margin: 0; }
+        #checklist .go-detail { display: inline-block; width: min(100%, 245px); margin-left: .7rem; margin-top: .1rem; font-size: .8rem; }
+        #checklist .go-info td { font-size: .78rem; color: #52647b; background: #f8fafc; text-align: left !important; padding: .3rem .7rem; }
+        #checklist .go-reference { background: #edf3fa; color: #254b72; padding: .55rem .8rem; border-bottom: 1px solid #c9d8e8; font-size: .9rem; }
+        #checklist .go-table-wrap { border: 1px solid #c9d8e8; border-radius: .45rem; overflow: hidden; }
+        @media (max-width: 575px) {
+            #checklist .go-table { font-size: .81rem; }
+            #checklist .go-table td:first-child { width: 77px; min-width: 77px; }
+            #checklist .go-table th, #checklist .go-table td { padding: .28rem .4rem; }
+            #checklist .go-detail { display: block; margin-left: 0; margin-top: .25rem; }
+        }
+    </style>
     <div class="card shadow">
-
         <div class="card-header bg-primary text-white">
             <h4 class="mb-0">Check List</h4>
         </div>
-
         <div class="card-body">
-
-            <h5 class="mb-3">Gestão de Operadores</h5>
-
-            <div class="row text-center g-2">
-
-                <div class="col">
-                    <label class="form-label">Operadores C.A.</label>
-                    <input type="number" id="controleApresentacao" class="form-control form-control-lg text-center" value="0">
+            <div class="go-table-wrap">
+                <div class="go-reference text-center fw-semibold">
+                    Data de referência: <span id="dataReferenciaGestao">—</span>
                 </div>
-
-                <div class="col">
-                    <label class="form-label">Frota Equipada </label>
-                    <input type="number" id="frotaEquipada" class="form-control form-control-lg text-center" value="0">
+                <div class="table-responsive">
+                    <table class="go-table" aria-label="Gestão operacional">
+                        <thead><tr><th scope="col">Quantidade</th><th scope="col">Gestão operacional</th></tr></thead>
+                        <tbody>
+                    <tr class="go-section"><th colspan="2" scope="colgroup">Oferta de trens</th></tr>
+                    <tr class="go-entry"><td><input type="number" id="ofertaTrens" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="ofertaTrens" class="go-label">Programação de oferta de trens</label><input type="text" id="detalheDut" class="form-control form-control-sm go-detail" placeholder="Ex.: 31+1" aria-label="Detalhamento da oferta de trens"></th></tr>
+                    <tr class="go-entry"><td><input type="number" id="viras" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="viras" class="go-label">Viras</label><input type="text" id="detalheViras" class="form-control form-control-sm go-detail" placeholder="Ex.: 04 BFU + 02 GUA + 01 EST" aria-label="Detalhamento de viras"></th></tr>
+                    <tr class="go-total"><td><output id="totalNecessario" aria-label="Quantidade necessária para equipagem e início de operação" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>Quantidade necessária para equipagem e início de operação</span></th></tr>
+                    <tr class="go-section"><th colspan="2" scope="colgroup">Gestão Trivia</th></tr>
+                    <tr class="go-base"><td><input type="number" id="controleApresentacao" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="controleApresentacao" class="go-label">(+) Operadores Trivia – turno <span class="checklistTurno">Noite</span> (geral, incluindo treinandos e escalantes)</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="postoEscala" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="postoEscala" class="go-label">(−) Escalante</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="fiscalTrivia" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="fiscalTrivia" class="go-label">(−) Fiscal Oficina Luz</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="treinandosTrivia" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="treinandosTrivia" class="go-label">(−) Operadores treinandos</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="outros" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="outros" class="go-label">(−) Outros motivos operacionais</label></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="ausencias" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="ausencias" class="go-label">(−) Ausência Trivia</label></th></tr>
+                    <tr class="go-total"><td><output id="gestaoTrivia" aria-label="(=) Gestão Trivia" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>(=) Gestão Trivia</span></th></tr>
+                    <tr class="go-section"><th colspan="2" scope="colgroup">Gestão CPTM</th></tr>
+                    <tr class="go-base"><td><input type="number" id="maquinistasCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="maquinistasCptm" class="go-label">(+) Maquinistas CPTM – turno <span class="checklistTurno">Noite</span> (geral, incluindo reserva técnica operacional)</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="escalanteCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="escalanteCptm" class="go-label">(−) Escalante – CPTM</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="fiscalCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="fiscalCptm" class="go-label">(−) Fiscal Oficina Luz – CPTM</label></th></tr>
+                    <tr class="go-deduction"><td><input type="number" id="reservaCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="reservaCptm" class="go-label">(−) Reserva operacional CPTM (uso somente na ausência CPTM)</label></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="ausenciasCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="ausenciasCptm" class="go-label">(−) Ausência CPTM</label></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="vagasCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="vagasCptm" class="go-label">(−) Vagas da escala CPTM (diminuem a reserva operacional CPTM)</label></th></tr>
+                    <tr class="go-info"><td colspan="2" id="reservaCptmInfo">Reserva operacional considerada: 0 (após desconto das vagas).</td></tr>
+                    <tr class="go-total"><td><output id="gestaoCptm" aria-label="(=) Gestão CPTM" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>(=) Gestão CPTM</span></th></tr>
+                    <tr class="go-section"><th colspan="2" scope="colgroup">Gestão operacional para rendição</th></tr>
+                    <tr class="go-total"><td><output id="totalGestao" aria-label="(=) Gestão operadores/maquinistas (Trivia + CPTM − POT)" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>(=) Gestão operadores/maquinistas (Trivia + CPTM − POT)</span></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="prioridadeCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="prioridadeCptm" class="go-label">(−) Maquinistas CPTM com prioridade de rendição, faixa 21h a 21h20 / saída 05h a 05h20</label></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="prioridadeTrivia" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="prioridadeTrivia" class="go-label">(−) Operadores Trivia, faixa 21h a 21h20 / saída 05h a 05h20</label></th></tr>
+                    <tr class="go-total"><td><output id="totalRendicao" aria-label="(=) Gestão operacional para rendição desta faixa horária" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>(=) Gestão operacional para rendição desta faixa horária</span></th></tr>
+                    <tr class="go-section"><th colspan="2" scope="colgroup">Horas extras realizadas</th></tr>
+                    <tr class="go-risk"><td><input type="number" id="extrasCptm" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="extrasCptm" class="go-label">Extras realizadas – CPTM (confirmar com a escala CPTM)</label></th></tr>
+                    <tr class="go-risk"><td><input type="number" id="extrasTrivia" class="form-control form-control-sm go-number" min="0" step="1" inputmode="numeric" value="0"></td><th scope="row"><label for="extrasTrivia" class="go-label">Extras realizadas – Trivia (confirmar com supervisor do posto)</label></th></tr>
+                    <tr class="go-total"><td><output id="totalExtras" aria-label="Extras realizadas – total de Trivia e CPTM" class="go-total" aria-live="polite">0</output></td><th scope="row"><span>Extras realizadas</span></th></tr>
+                        </tbody>
+                    </table>
                 </div>
-
-                <div class="col">
-                    <label class="form-label">Ausências</label>
-                    <input type="number" id="ausencias" class="form-control form-control-lg text-center" value="0">
-                </div>
-
-                <div class="col">
-                    <label class="form-label">Viras</label>
-                    <input type="number" id="viras" class="form-control form-control-lg text-center" value="0">
-                </div>
-
-                <div class="col">
-                    <label class="form-label">Posto Escala</label>
-                    <input type="number" id="postoEscala" class="form-control form-control-lg text-center" value="0">
-                </div>
-
-                <div class="col">
-                    <label class="form-label">Outros</label>
-                    <input type="number" id="outros" class="form-control form-control-lg text-center" value="0">
-                </div>
-
-            </div>
-
-            <div class="text-center mt-4">
-
-                <h5>Total Gestão</h5>
-
-                <h2 id="totalGestao" class="text-primary fw-bold">0</h2>
-
             </div>
 
             <hr>
 
-            <div class="d-flex justify-content-between align-items-center">
-
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
-
                     <strong>Frota Equipada</strong><br>
-
-                    <small class="text-muted">
-                        Clique para abrir a tabela de trens.
-                    </small>
-
+                    <small class="text-muted">Clique para abrir a tabela de trens.</small>
                 </div>
-
-                <button
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalFrota">
-
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalFrota">
                     Abrir Frota Equipada
-
                 </button>
-
             </div>
 
             <hr>
 
-            <hr>
-
-<div class="mb-3">
-
-    <label class="form-label">
-        <strong>Observações</strong>
-    </label>
-
-    <textarea
-        id="observacoesGestao"
-        class="form-control"
-        rows="5"
-        placeholder="Descreva observações sobre a gestão de operadores e a frota equipada..."></textarea>
-
-</div>
-
-<div class="text-end">
-
-    <button
-        class="btn btn-success"
-        onclick="salvarChecklist()">
-
-        Salvar e Continuar
-
-    </button>
-
-</div>
-
+            <div class="text-end">
+                <button class="btn btn-success" onclick="salvarChecklist()">Salvar e Continuar</button>
+            </div>
         </div>
-
     </div>
-
 </div>
 
         <div id="fatos" style="display:none">
@@ -357,93 +332,18 @@
                     class="btn btn-success"
                     onclick="salvarFatos()">
 
-                    Salvar e Continuar
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-            <div id="locomotivas" style="display:none">
-
-    <div class="card shadow">
-
-        <div class="card-header bg-primary text-white">
-            <h4 class="mb-0">Locomotivas</h4>
-        </div>
-
-        <div class="card-body">
-
-            <div id="listaLocomotivas">
-
-            </div>
-
-            <div class="d-flex justify-content-between mt-4">
-
-                <button
-                    class="btn btn-primary"
-                    onclick="adicionarLocomotiva()">
-
-                    <i class="bi bi-plus-circle"></i>
-                    Adicionar Locomotiva
-
-                </button>
-
-                <button
-                    class="btn btn-success"
-                    onclick="salvarLocomotivas()">
-
-                    Salvar e Continuar
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-<div id="quilometragem" style="display:none">
-
-    <div class="card shadow">
-
-        <div class="card-header bg-primary text-white">
-            <h4 class="mb-0">
-                Quilometragem da Frota
-            </h4>
-        </div>
-
-        <div class="card-body">
-
-            <div id="conteudoQuilometragem">
-
-            </div>
-
-            <div class="d-flex justify-content-end mt-4">
-
-                <button
-                    class="btn btn-success"
-                    onclick="salvarQuilometragem()">
-
                     Salvar
 
                 </button>
 
             </div>
+            <div id="statusFatos" class="small text-success text-end mt-2" role="status"></div>
 
         </div>
 
     </div>
 
 </div>
-
 
 <div class="modal fade" id="modalFrota" tabindex="-1">
 
@@ -477,8 +377,8 @@
 
                                 <th style="width:70px;">Trem</th>
                                 <th style="width:120px;">TUE</th>
+                                <th>Operador / Maquinista</th>
                                 <th style="width:220px;">Local</th>
-                                <th>Operador</th>
 
                             </tr>
 
@@ -488,6 +388,21 @@
 
                         </tbody>
 
+                    </table>
+
+                    <table class="table table-bordered table-hover mt-3" id="tabelaViras">
+                        <thead>
+                            <tr class="table-primary">
+                                <th colspan="2" scope="colgroup" class="py-2">Viras</th>
+                            </tr>
+                            <tr class="table-dark">
+                                <th scope="col" style="width:65%;">Nome</th>
+                                <th scope="col" style="width:35%;">Local</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyViras" aria-label="Viras">
+
+                        </tbody>
                     </table>
 
                 </div>
@@ -517,45 +432,8 @@
 
 </div>
 
-<div id="monitoria" style="display:none">
-    <div class="card shadow-sm mb-3">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center"><h4 class="mb-0">Monitoria CPTM x TRIVIA</h4><span class="badge bg-light text-primary"></span></div>
-        <div class="card-body">
-            <input type="file" id="banco" accept=".xlsx,.xls" hidden>
-            <input type="file" id="pdf" accept=".pdf" hidden>
-            <input type="file" id="excel" accept=".xlsx,.xls" hidden>
-            <div class="row g-2 mb-3">
-                <div class="col-md-3"><button id="btnBanco" class="btn btn-dark w-100">Atualizar Nomes de Guerra</button></div>
-                <div class="col-md-3"><button id="btnPDF" class="btn btn-primary w-100">Carregar Controle de Apresentação CPTM</button></div>
-                <div class="col-md-3"><button id="btnExcel" class="btn btn-success w-100">Carregar Gestão de escala diária</button></div>
-                <div class="col-md-3"><button id="btnCruzar" class="btn btn-warning w-100">Cruzar Dados PDF CPTM x GESTÃO de Escala</button></div>
-            </div>
-            <div class="row g-2 mb-3">
-                <div class="col-md-3"><button id="btnMonitoria" class="btn btn-secondary w-100">Gerar Monitoria CPTM x TRIVIA</button></div>
-                <div class="col-md-3"><button id="btnPostos" class="btn btn-info w-100">Gerar Postos Operadores Trivia</button></div>
-                <div class="col-md-3"><button id="btnRendicoes" class="btn btn-danger w-100">Gerar Rendições por turno Operadores Trivia</button></div>
-                <div class="col-md-3"><button id="btnExcelMonitoria" class="btn btn-dark w-100">Exportar Excel Monitoria</button></div>
-            </div>
-            <div class="row small">
-                <div class="col-md-3">Banco: <span id="statusBanco" class="fw-bold text-danger">Não carregado</span></div>
-                <div class="col-md-3">PDF: <span id="statusPDF" class="fw-bold text-danger">Não carregado</span></div>
-                <div class="col-md-3">Gestão: <span id="statusGestao" class="fw-bold text-danger">Não carregada</span></div>
-                <div class="col-md-3">Turno: <span id="statusTurno" class="fw-bold">--</span></div>
-            </div>
-        </div>
-    </div>
-    <div class="card shadow-sm mb-3" id="cardResumo"><div class="card-header bg-primary text-white">Resumo da Monitoria</div><div class="card-body"><div class="row text-center g-2">
-        <div class="col"><h6>Operadores TRIVIA</h6><h2 id="totalTrivia">0</h2></div><div class="col"><h6>Maquinistas CPTM</h6><h2 id="totalCPTM">0</h2></div><div class="col"><h6>Monitorias</h6><h2 id="totalMonitorias">0</h2></div><div class="col"><h6>TRIVIA sem Monitoria</h6><h2 id="semMonitoria">0</h2></div><div class="col"><h6>CPTM sem Operador</h6><h2 id="semOperador">0</h2></div>
-    </div></div></div>
-    <div class="card shadow-sm" id="cardResultado"><div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center"><strong>Resultado</strong><div><button id="copiar" class="btn btn-success btn-sm me-2">Copiar</button><button id="limpar" class="btn btn-danger btn-sm">Limpar</button></div></div><div class="card-body p-0"><textarea id="resultado" class="form-control border-0" readonly></textarea></div></div>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="linha11.js"></script>
-<script src="linha12_13.js"></script>
 <script src="app.js"></script>
 
 </body>

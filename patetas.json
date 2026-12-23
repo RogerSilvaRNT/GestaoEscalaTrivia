@@ -1,107 +1,182 @@
 [
-    {
-        "matricula": "123",
-        "nome": "TESTE ESCALA"
-    },
-    {
-        "matricula": "123456",
-        "nome": "TESTE 2 ESCALA"
-    },
-     {
-        "matricula": "10059996",
-        "nome": "Roger Silva"
-    },
-    {
-        "matricula": "10059105",
-        "nome": "Aline Reis"
-    },
-    {
-        "matricula": "10059211",
-        "nome": "Diogo Lopes"
-    },
-    {
-        "matricula": "10059718",
-        "nome": "Panchito"
-    },
-    {
-        "matricula": "10059793",
-        "nome": "Leonardo Castro"
-    },
-    {
-        "matricula": "10059659",
-        "nome": "Felipe Augusto"
-    },
-    {
-        "matricula": "10059819",
-        "nome": "Leandro Ribeiro"
-    },
-    {
-        "matricula": "10059963",
-        "nome": "Rafael Silva"
-    },
-    {
-        "matricula": "10059159",
-        "nome": "Augusto Miguel"
-    },
-    {
-        "matricula": "10059878",
-        "nome": "Otsubo"
-    },
-    {
-        "matricula": "10060002",
-        "nome": "Roger Hebert"
-    },
-    {
-        "matricula": "10060051",
-        "nome": "Ricardo Souza"
-    },
-    {
-        "matricula": "10060051",
-        "nome": "Rocha"
-    },
-    {
-        "matricula": "10059668",
-        "nome": "Fellipe"
-    },
-    {
-        "matricula": "10059796",
-        "nome": "Omena"
-    },
-    {
-        "matricula": "10059858",
-        "nome": "Pedraza"
-    },
-    {
-        "matricula": "10060223",
-        "nome": "Valente"
-    },
-    {
-        "matricula": "10059739",
-        "nome": "Greici Conceiçao"
-    },
-    {
-        "matricula": "10059689",
-        "nome": "Francisco Silva"
-    },
-    {
-        "matricula": "10059914",
-        "nome": "Nicolly Leite"
-    },
-    {
-        "matricula": "10059929",
-        "nome": "Pedro Vinicius"
-    },
-    {
-        "matricula": "10059687",
-        "nome": "Gutierrez"
-    },
-    {
-        "matricula": "10059156",
-        "nome": "Pimentel"
-    },
-    {
-        "matricula": "10059612",
-        "nome": "Fermiano"
-    }
+  {
+    "matricula": "123",
+    "nome": "TESTE ESCALA",
+    "nomeCompleto": "TESTE ESCALA",
+    "nomeGuerra": "TESTE ESCALA"
+  },
+  {
+    "matricula": "123456",
+    "nome": "TESTE 2 ESCALA",
+    "nomeCompleto": "TESTE 2 ESCALA",
+    "nomeGuerra": "TESTE 2 ESCALA"
+  },
+  {
+    "matricula": "10059996",
+    "nome": "Roger Silva",
+    "nomeCompleto": "ROGER NATAEL PEREIRA DA SILVA",
+    "nomeGuerra": "ROGER SILVA",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059105",
+    "nome": "Aline Reis",
+    "nomeCompleto": "ALINE REIS PEREIRA DA SILVA",
+    "nomeGuerra": "ALINE REIS",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059211",
+    "nome": "Diogo Lopes",
+    "nomeCompleto": "DIOGO DE PAULA LOPES",
+    "nomeGuerra": "DIOGO LOPES",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059718",
+    "nome": "Panchito",
+    "nomeCompleto": "GEORGE PANCHITO",
+    "nomeGuerra": "PANCHITO",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059793",
+    "nome": "Leonardo Castro",
+    "nomeCompleto": "LEONARDO DE CASTRO SILVA PEREIRA",
+    "nomeGuerra": "LEONARDO CASTRO",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059659",
+    "nome": "Felipe Augusto",
+    "nomeCompleto": "FELIPE AUGUSTO CORREIA",
+    "nomeGuerra": "FELIPE AUGUSTO",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059819",
+    "nome": "Leandro Ribeiro",
+    "nomeCompleto": "LEANDRO RIBEIRO BARTELT",
+    "nomeGuerra": "LEANDRO RIBEIRO",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059963",
+    "nome": "Rafael Silva",
+    "nomeCompleto": "RAFAEL DE JESUS DA SILVA",
+    "nomeGuerra": "RAFAEL SILVA",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059159",
+    "nome": "Augusto Miguel",
+    "nomeCompleto": "AUGUSTO FELIPE FELIX MIGUEL",
+    "nomeGuerra": "AUGUSTO MIGUEL",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059878",
+    "nome": "Otsubo",
+    "nomeCompleto": "MITSUO OTSUBO JUNIOR",
+    "nomeGuerra": "OTSUBO",
+    "linha": "11"
+  },
+  {
+    "matricula": "10060002",
+    "nome": "Roger Hebert",
+    "nomeCompleto": "ROGER HEBERT DA SILVA MOTA",
+    "nomeGuerra": "ROGER HEBERT",
+    "linha": "11"
+  },
+  {
+    "matricula": "10060051",
+    "nome": "Ricardo Souza",
+    "nomeCompleto": "RICARDO DA SILVA SOUZA",
+    "nomeGuerra": "RICARDO SOUZA",
+    "linha": "11"
+  },
+  {
+    "matricula": "10060051",
+    "nome": "Rocha",
+    "nomeCompleto": "SUSIANE PIRES DA ROCHA",
+    "nomeGuerra": "ROCHA",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059668",
+    "nome": "Fellipe",
+    "nomeCompleto": "FELLIPE FERREIRA DE MELO",
+    "nomeGuerra": "FELLIPE",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059796",
+    "nome": "Omena",
+    "nomeCompleto": "JAQUELINE OMENA SILVA",
+    "nomeGuerra": "OMENA",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059858",
+    "nome": "Pedraza",
+    "nomeCompleto": "MARCIO PEDRAZA AGUILERA",
+    "nomeGuerra": "PEDRAZA",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10060223",
+    "nome": "Valente",
+    "nomeCompleto": "GIZELY VALENTE DE MIRANDA",
+    "nomeGuerra": "VALENTE",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059739",
+    "nome": "Greici Conceiçao",
+    "nomeCompleto": "GREICILENE SANTOS CONCEIÇAO",
+    "nomeGuerra": "GREICI CONCEIÇAO",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059689",
+    "nome": "Francisco Silva",
+    "nomeCompleto": "FRANCISCO JOEL BEZERRA DA SILVA",
+    "nomeGuerra": "FRANCISCO SILVA",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059914",
+    "nome": "Nicolly Leite",
+    "nomeCompleto": "NICOLLY GOMES LEITE",
+    "nomeGuerra": "NICOLLY LEITE",
+    "linha": "11"
+  },
+  {
+    "matricula": "10059929",
+    "nome": "Pedro Vinicius",
+    "nomeCompleto": "PEDRO VINICIUS XAVIER DA SILVA",
+    "nomeGuerra": "PEDRO VINICIUS",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059687",
+    "nome": "Gutierrez",
+    "nomeCompleto": "FERNANDO GUTIERREZ MACHADO",
+    "nomeGuerra": "GUTIERREZ",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059156",
+    "nome": "Pimentel",
+    "nomeCompleto": "ARTHUR PIMENTEL OLIVEIRA",
+    "nomeGuerra": "PIMENTEL",
+    "linha": "12/13"
+  },
+  {
+    "matricula": "10059612",
+    "nome": "Fermiano",
+    "nomeCompleto": "CARLOS ROBERTO FERMIANO",
+    "nomeGuerra": "FERMIANO",
+    "linha": "12/13"
+  }
 ]
-
