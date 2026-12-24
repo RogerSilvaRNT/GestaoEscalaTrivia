@@ -33,7 +33,7 @@ window.onload = function () {
         new Date().toISOString().split("T")[0];
 
     // Pesquisa no cadastro de operadores, independente do cadastro de login.
-    inicializarBuscaEquipe();
+    inicializarBuscaApoios();
     carregarCadastroOperadores();
 
     // Bloqueia os menus
@@ -208,13 +208,15 @@ function deslogar() {
 }
 
 // ===================================
-// Identificação: autor do relatório e dois colaboradores
+// Identificação: autor e até três colaboradores da equipe
 // ===================================
+const LIMITE_APOIOS = 3;
 const FUNCOES_EQUIPE = ["Principal", "Apoio", "Treinando"];
-const CAMPOS_EQUIPE = [1, 2];
 let cadastroOperadores = [];
+let apoiosSelecionados = [];
 let cadastroOperadoresDisponivel = false;
-const equipeSelecionada = CAMPOS_EQUIPE.map(() => ({ registro: null, resultados: [], indice: -1 }));
+let resultadosBuscaApoios = [];
+let indiceResultadoApoio = -1;
 
 function normalizarNomeGuerra(texto) {
     return String(texto || "")
@@ -248,36 +250,24 @@ function atualizarNomeAutor() {
     document.getElementById("txtNome").value = nome;
 }
 
-function inicializarBuscaEquipe() {
-    CAMPOS_EQUIPE.forEach(numero => {
-        const campo = document.getElementById("buscaEquipe" + numero);
-        const funcao = document.getElementById("funcaoEquipe" + numero);
-        campo.addEventListener("input", () => {
-            const estado = equipeSelecionada[numero - 1];
-            if (estado.registro && campo.value !== estado.registro.nomeCompleto) {
-                estado.registro = null;
-                atualizarEquipeRelatorio();
-            }
-            renderizarResultadosEquipe(numero);
-        });
-        campo.addEventListener("focus", () => renderizarResultadosEquipe(numero));
-        campo.addEventListener("blur", () => fecharResultadosEquipe(numero));
-        campo.addEventListener("keydown", evento => navegarResultadosEquipe(numero, evento));
-        funcao.addEventListener("change", atualizarEquipeRelatorio);
-    });
+function inicializarBuscaApoios() {
+    const campo = document.getElementById("buscaApoios");
+    campo.addEventListener("input", renderizarResultadosApoios);
+    campo.addEventListener("focus", renderizarResultadosApoios);
+    campo.addEventListener("blur", fecharResultadosApoios);
+    campo.addEventListener("keydown", navegarResultadosApoios);
+    renderizarApoiosSelecionados();
 }
 
 async function carregarCadastroOperadores() {
-    const status = document.getElementById("statusCadastroEquipe");
+    const status = document.getElementById("statusApoios");
     const tentarNovamente = document.getElementById("btnRecarregarOperadores");
 
     cadastroOperadoresDisponivel = false;
     tentarNovamente.hidden = true;
     status.classList.remove("text-danger");
     status.textContent = "Carregando cadastro...";
-    CAMPOS_EQUIPE.forEach(numero => {
-        document.getElementById("buscaEquipe" + numero).disabled = true;
-    });
+    document.getElementById("buscaApoios").disabled = true;
 
     try {
         const resposta = await fetch("./operadores.json");
@@ -306,19 +296,16 @@ async function carregarCadastroOperadores() {
         // Se o navegador mantinha uma sessão da versão anterior, retire a matrícula
         // dela também, mantendo o nome completo para a identificação.
         if (usuario && obterNomeAutor()) {
-            const autor = obterOperadorAutor();
+            const principal = obterOperadorAutor();
             usuario.nomeCompleto = obterNomeAutor();
-            if (autor) {
-                usuario.nomeGuerra = autor.nomeGuerra;
-                usuario.linha = autor.linha;
+            if (principal) {
+                usuario.nomeGuerra = principal.nomeGuerra;
+                usuario.linha = principal.linha;
             }
             delete usuario.matricula;
             localStorage.setItem("usuario", JSON.stringify(usuario));
         }
-        CAMPOS_EQUIPE.forEach(numero => {
-            document.getElementById("buscaEquipe" + numero).disabled = false;
-        });
-        status.textContent = "";
+        renderizarApoiosSelecionados();
     } catch (erro) {
         cadastroOperadores = [];
         status.classList.add("text-danger");
@@ -327,54 +314,54 @@ async function carregarCadastroOperadores() {
     }
 }
 
-function pesquisarOperadoresEquipe(numero, texto) {
+function pesquisarOperadoresApoio(texto) {
     const termo = normalizarNomeGuerra(texto);
-    if (!termo) return [];
+    if (!termo || apoiosSelecionados.length >= LIMITE_APOIOS) return [];
     const termos = termo.split(" ");
+
     return cadastroOperadores.filter(registro => {
         const nome = normalizarNomeGuerra(registro.nomeGuerra);
-        const jaSelecionado = equipeSelecionada.some((estado, indice) =>
-            indice !== numero - 1 && estado.registro?.id === registro.id
-        );
-        // O autor do relatório pode também exercer qualquer função na equipe.
+        const jaSelecionado = apoiosSelecionados.some(apoio => apoio.id === registro.id);
+        // O autor pode também ser selecionado para exercer uma função na equipe.
         return !jaSelecionado && termos.every(parte => nome.includes(parte));
     });
 }
 
-function fecharResultadosEquipe(numero) {
-    const lista = document.getElementById("resultadosEquipe" + numero);
-    const campo = document.getElementById("buscaEquipe" + numero);
-    const estado = equipeSelecionada[numero - 1];
+function fecharResultadosApoios() {
+    const lista = document.getElementById("resultadosApoios");
+    const campo = document.getElementById("buscaApoios");
     lista.hidden = true;
     lista.replaceChildren();
     campo.setAttribute("aria-expanded", "false");
     campo.removeAttribute("aria-activedescendant");
-    estado.resultados = [];
-    estado.indice = -1;
+    resultadosBuscaApoios = [];
+    indiceResultadoApoio = -1;
 }
 
-function renderizarResultadosEquipe(numero) {
-    const campo = document.getElementById("buscaEquipe" + numero);
-    const lista = document.getElementById("resultadosEquipe" + numero);
-    const status = document.getElementById("statusEquipe" + numero);
-    const estado = equipeSelecionada[numero - 1];
-    fecharResultadosEquipe(numero);
+function renderizarResultadosApoios() {
+    const campo = document.getElementById("buscaApoios");
+    const lista = document.getElementById("resultadosApoios");
+    const status = document.getElementById("statusApoios");
+    fecharResultadosApoios();
+
     if (!cadastroOperadoresDisponivel || campo.disabled) return;
     status.classList.remove("text-danger");
-    status.textContent = "";
-    if (estado.registro || !campo.value.trim()) return;
+    if (!campo.value.trim()) {
+        status.textContent = "Selecione até três colaboradores.";
+        return;
+    }
 
-    const encontrados = pesquisarOperadoresEquipe(numero, campo.value);
-    estado.resultados = encontrados.slice(0, 10);
+    const encontrados = pesquisarOperadoresApoio(campo.value);
+    resultadosBuscaApoios = encontrados.slice(0, 10);
     if (!encontrados.length) {
         status.textContent = "Nenhum nome de guerra disponível encontrado.";
         return;
     }
 
-    estado.resultados.forEach((registro, indice) => {
+    resultadosBuscaApoios.forEach((registro, indice) => {
         const opcao = document.createElement("button");
         opcao.type = "button";
-        opcao.id = "opcaoEquipe_" + numero + "_" + indice;
+        opcao.id = "opcaoApoio_" + indice;
         opcao.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2";
         opcao.setAttribute("role", "option");
         opcao.setAttribute("aria-selected", "false");
@@ -389,7 +376,7 @@ function renderizarResultadosEquipe(numero) {
         detalhes.append(nome, referencia);
         opcao.append(detalhes);
         opcao.addEventListener("mousedown", evento => evento.preventDefault());
-        opcao.addEventListener("click", () => selecionarColaborador(numero, registro));
+        opcao.addEventListener("click", () => adicionarApoio(registro));
         lista.appendChild(opcao);
     });
 
@@ -400,79 +387,138 @@ function renderizarResultadosEquipe(numero) {
         : "Selecione o colaborador na lista.";
 }
 
-function navegarResultadosEquipe(numero, evento) {
-    const lista = document.getElementById("resultadosEquipe" + numero);
-    const campo = document.getElementById("buscaEquipe" + numero);
-    const estado = equipeSelecionada[numero - 1];
+function navegarResultadosApoios(evento) {
+    const lista = document.getElementById("resultadosApoios");
+    const campo = document.getElementById("buscaApoios");
+
     if (evento.key === "Escape") {
-        fecharResultadosEquipe(numero);
+        fecharResultadosApoios();
         return;
     }
+
     if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
-        if (lista.hidden) renderizarResultadosEquipe(numero);
-        if (!estado.resultados.length) return;
+        if (lista.hidden) renderizarResultadosApoios();
+        if (!resultadosBuscaApoios.length) return;
         evento.preventDefault();
-        estado.indice = evento.key === "ArrowDown"
-            ? (estado.indice + 1) % estado.resultados.length
-            : (estado.indice <= 0 ? estado.resultados.length - 1 : estado.indice - 1);
+
+        if (evento.key === "ArrowDown") {
+            indiceResultadoApoio = (indiceResultadoApoio + 1) % resultadosBuscaApoios.length;
+        } else {
+            indiceResultadoApoio = indiceResultadoApoio <= 0
+                ? resultadosBuscaApoios.length - 1 : indiceResultadoApoio - 1;
+        }
+
         Array.from(lista.children).forEach((opcao, indice) => {
-            const ativo = indice === estado.indice;
+            const ativo = indice === indiceResultadoApoio;
             opcao.classList.toggle("active", ativo);
             opcao.setAttribute("aria-selected", String(ativo));
         });
-        const ativo = lista.children[estado.indice];
+        const ativo = lista.children[indiceResultadoApoio];
         campo.setAttribute("aria-activedescendant", ativo.id);
         ativo.scrollIntoView({ block: "nearest" });
     }
-    if (evento.key === "Enter" && !lista.hidden) {
+
+    if (evento.key === "Enter") {
         evento.preventDefault();
-        if (estado.indice >= 0) selecionarColaborador(numero, estado.resultados[estado.indice]);
-        else if (estado.resultados.length === 1) selecionarColaborador(numero, estado.resultados[0]);
+        if (indiceResultadoApoio >= 0) {
+            adicionarApoio(resultadosBuscaApoios[indiceResultadoApoio]);
+        } else if (resultadosBuscaApoios.length === 1) {
+            adicionarApoio(resultadosBuscaApoios[0]);
+        }
     }
 }
 
-function selecionarColaborador(numero, registro) {
-    if (!registro || equipeSelecionada.some((estado, indice) =>
-        indice !== numero - 1 && estado.registro?.id === registro.id)) return;
-    equipeSelecionada[numero - 1].registro = registro;
-    const campo = document.getElementById("buscaEquipe" + numero);
-    campo.value = registro.nomeCompleto;
-    fecharResultadosEquipe(numero);
-    document.getElementById("statusEquipe" + numero).textContent = "";
-    atualizarEquipeRelatorio();
+function adicionarApoio(registro) {
+    if (!registro || apoiosSelecionados.length >= LIMITE_APOIOS
+        || apoiosSelecionados.some(apoio => apoio.id === registro.id)) return;
+
+    const tipo = FUNCOES_EQUIPE.find(funcao => !apoiosSelecionados.some(apoio => apoio.tipo === funcao)) || "Apoio";
+    apoiosSelecionados.push({ ...registro, tipo });
+    document.getElementById("buscaApoios").value = "";
+    fecharResultadosApoios();
+    renderizarApoiosSelecionados();
+    atualizarApoiosRelatorio();
+    const campo = document.getElementById("buscaApoios");
+    if (!campo.disabled) campo.focus();
 }
 
-function lerEquipe() {
-    return CAMPOS_EQUIPE.flatMap(numero => {
-        const registro = equipeSelecionada[numero - 1].registro;
-        if (!registro) return [];
-        const { nomeGuerra, nomeCompleto, linha } = registro;
-        const funcao = document.getElementById("funcaoEquipe" + numero).value;
-        const tipo = FUNCOES_EQUIPE.includes(funcao) ? funcao : "Apoio";
-        return [{ nomeGuerra, nomeCompleto, linha, tipo }];
+function renderizarApoiosSelecionados() {
+    const lista = document.getElementById("listaApoiosSelecionados");
+    const campo = document.getElementById("buscaApoios");
+    const status = document.getElementById("statusApoios");
+    lista.replaceChildren();
+    lista.hidden = apoiosSelecionados.length === 0;
+
+    apoiosSelecionados.forEach((apoio, indice) => {
+        const linha = document.createElement("div");
+        linha.className = "d-flex align-items-center flex-wrap gap-2 border rounded px-3 py-2 mb-2 bg-light";
+        const identificacao = document.createElement("div");
+        identificacao.className = "flex-grow-1";
+        const nome = document.createElement("strong");
+        nome.textContent = apoio.nomeCompleto;
+        identificacao.append(nome);
+
+        const tipo = document.createElement("select");
+        tipo.className = "form-select form-select-sm";
+        tipo.style.width = "auto";
+        tipo.setAttribute("aria-label", "Função de " + apoio.nomeCompleto);
+        FUNCOES_EQUIPE.forEach(funcao => tipo.add(new Option("Escalante " + funcao, funcao)));
+        tipo.value = apoio.tipo;
+        tipo.addEventListener("change", () => {
+            apoiosSelecionados[indice].tipo = tipo.value;
+            atualizarApoiosRelatorio();
+        });
+
+        const remover = document.createElement("button");
+        remover.type = "button";
+        remover.className = "btn btn-sm btn-outline-danger";
+        remover.textContent = "Remover";
+        remover.setAttribute("aria-label", "Remover " + apoio.nomeCompleto);
+        remover.addEventListener("click", () => {
+            apoiosSelecionados.splice(indice, 1);
+            renderizarApoiosSelecionados();
+            atualizarApoiosRelatorio();
+        });
+
+        linha.append(identificacao, tipo, remover);
+        lista.appendChild(linha);
     });
+
+    document.getElementById("contagemApoios").textContent = apoiosSelecionados.length + " de " + LIMITE_APOIOS;
+    campo.disabled = !cadastroOperadoresDisponivel || apoiosSelecionados.length >= LIMITE_APOIOS;
+    campo.placeholder = apoiosSelecionados.length >= LIMITE_APOIOS
+        ? "Limite de três colaboradores atingido" : "Digite o nome de guerra";
+    if (cadastroOperadoresDisponivel) {
+        status.classList.remove("text-danger");
+        status.textContent = apoiosSelecionados.length >= LIMITE_APOIOS
+            ? "Três colaboradores selecionados." : "Selecione até três colaboradores.";
+    }
 }
 
-function atualizarEquipeRelatorio() {
+function lerApoios() {
+    return apoiosSelecionados.map(({ nomeGuerra, nomeCompleto, linha, tipo }) => ({
+        nomeGuerra, nomeCompleto, linha, tipo
+    }));
+}
+
+function atualizarApoiosRelatorio() {
     if (!relatorioIniciado) return;
     const relatorio = JSON.parse(localStorage.getItem("relatorio"));
     if (relatorio?.identificacao) {
-        relatorio.identificacao.equipe = lerEquipe();
+        relatorio.identificacao.equipe = lerApoios();
         localStorage.setItem("relatorio", JSON.stringify(relatorio));
     }
 }
 
-function validarBuscaEquipe() {
-    for (const numero of CAMPOS_EQUIPE) {
-        const campo = document.getElementById("buscaEquipe" + numero);
-        if (!campo.disabled && campo.value.trim() && !equipeSelecionada[numero - 1].registro) {
-            mostrarTela("identificacao");
-            campo.focus();
-            const status = document.getElementById("statusEquipe" + numero);
-            status.classList.add("text-danger");
-            status.textContent = "Selecione um nome na lista ou limpe a pesquisa.";
-            return false;
-        }
+function validarBuscaApoios() {
+    const campo = document.getElementById("buscaApoios");
+    if (!campo.disabled && campo.value.trim()) {
+        mostrarTela("identificacao");
+        campo.focus();
+        const status = document.getElementById("statusApoios");
+        status.classList.add("text-danger");
+        status.textContent = "Selecione um nome na lista ou limpe a pesquisa.";
+        return false;
     }
     return true;
 }
@@ -487,7 +533,7 @@ function iniciarRelatorio() {
         alert("Não foi possível identificar o nome completo do autor do relatório. Entre novamente no sistema.");
         return;
     }
-    if (!validarBuscaEquipe()) return;
+    if (!validarBuscaApoios()) return;
 
     const posto = document.getElementById("cmbPosto").value;
     const turno = document.getElementById("cmbTurno").value;
@@ -511,7 +557,7 @@ function iniciarRelatorio() {
     const relatorio = {
     identificacao: {
         elaboradoPor: obterNomeAutor(),
-        equipe: lerEquipe(),
+        equipe: lerApoios(),
         local: posto,
         turno: turno,
         data: data
@@ -1131,7 +1177,7 @@ async function gerarSecaoFatosRelevantes(doc, ocorrencias) {
 
 async function gerarPDF() {
 
-    if (relatorioIniciado && !validarBuscaEquipe()) return;
+    if (relatorioIniciado && !validarBuscaApoios()) return;
 
     await aguardarImagensOcorrencias();
 
@@ -1219,7 +1265,7 @@ doc.autoTable({
         ["Relatório Elaborado por:", identificacao.elaboradoPor || identificacao.escalante || ""],
 
         ...(Array.isArray(identificacao.equipe) ? identificacao.equipe :
-            (Array.isArray(identificacao.apoios) ? identificacao.apoios : [])).slice(0, 2).map(colaborador => [
+            (Array.isArray(identificacao.apoios) ? identificacao.apoios : [])).slice(0, LIMITE_APOIOS).map(colaborador => [
             "Escalante " + (FUNCOES_EQUIPE.includes(colaborador.tipo) ? colaborador.tipo : "Apoio"),
             colaborador.nomeCompleto || cadastroOperadores.find(registro =>
                 registro.nomeGuerra === colaborador.nomeGuerra && registro.linha === colaborador.linha
