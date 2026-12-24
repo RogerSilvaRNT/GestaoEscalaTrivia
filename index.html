@@ -142,26 +142,60 @@
                         <div class="row">
 
                             <div class="col-12 mb-3">
-                                <label class="form-label" for="txtNome">Escalante Principal</label>
+                                <label class="form-label" for="txtNome">Relatório Elaborado por:</label>
                                 <input type="text" id="txtNome" class="form-control" readonly>
                             </div>
 
                             <div class="col-12 mb-3">
-                                <label class="form-label" for="buscaApoios">Escalante Apoio / Treinando</label>
-                                <div id="listaApoiosSelecionados" class="mb-2" aria-live="polite" hidden></div>
-                                <div class="position-relative">
-                                    <input type="search" id="buscaApoios" class="form-control"
-                                           placeholder="Digite o nome de guerra" autocomplete="off" disabled
-                                           role="combobox" aria-autocomplete="list" aria-expanded="false"
-                                           aria-controls="resultadosApoios" aria-describedby="statusApoios">
-                                    <div id="resultadosApoios" role="listbox"
-                                         class="list-group position-absolute start-0 end-0 shadow"
-                                         style="z-index:1050;max-height:240px;overflow-y:auto;" hidden></div>
+                                <div class="row g-2 mb-3 align-items-start">
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="funcaoEquipe1">Função do colaborador 1</label>
+                                        <select id="funcaoEquipe1" class="form-select">
+                                            <option value="Principal" selected>Escalante Principal</option>
+                                            <option value="Apoio">Escalante Apoio</option>
+                                            <option value="Treinando">Escalante Treinando</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label class="form-label" for="buscaEquipe1">Nome do colaborador 1</label>
+                                        <div class="position-relative">
+                                            <input type="search" id="buscaEquipe1" class="form-control"
+                                                   placeholder="Digite o nome de guerra" autocomplete="off" disabled
+                                                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                                   aria-controls="resultadosEquipe1" aria-describedby="statusEquipe1">
+                                            <div id="resultadosEquipe1" role="listbox"
+                                                 class="list-group position-absolute start-0 end-0 shadow"
+                                                 style="z-index:1050;max-height:240px;overflow-y:auto;" hidden></div>
+                                        </div>
+                                        <small id="statusEquipe1" class="form-text" role="status"></small>
+                                    </div>
                                 </div>
-                                <div class="d-flex align-items-center justify-content-between gap-2 mt-1">
-                                    <small id="statusApoios" class="form-text" role="status">Carregando cadastro...</small>
+                                <div class="row g-2 mb-3 align-items-start">
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="funcaoEquipe2">Função do colaborador 2</label>
+                                        <select id="funcaoEquipe2" class="form-select">
+                                            <option value="Principal">Escalante Principal</option>
+                                            <option value="Apoio" selected>Escalante Apoio</option>
+                                            <option value="Treinando">Escalante Treinando</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label class="form-label" for="buscaEquipe2">Nome do colaborador 2</label>
+                                        <div class="position-relative">
+                                            <input type="search" id="buscaEquipe2" class="form-control"
+                                                   placeholder="Digite o nome de guerra" autocomplete="off" disabled
+                                                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                                   aria-controls="resultadosEquipe2" aria-describedby="statusEquipe2">
+                                            <div id="resultadosEquipe2" role="listbox"
+                                                 class="list-group position-absolute start-0 end-0 shadow"
+                                                 style="z-index:1050;max-height:240px;overflow-y:auto;" hidden></div>
+                                        </div>
+                                        <small id="statusEquipe2" class="form-text" role="status"></small>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <small id="statusCadastroEquipe" class="form-text" role="status">Carregando cadastro...</small>
                                     <button type="button" id="btnRecarregarOperadores" class="btn btn-link btn-sm p-0" hidden onclick="carregarCadastroOperadores()">Tentar novamente</button>
-                                    <small id="contagemApoios" class="text-muted">0 de 2</small>
                                 </div>
                             </div>
 
